@@ -73,11 +73,10 @@ describe('gen-skill-docs', () => {
 });
 
 /**
- * Quality evals — catch description regressions.
+ * 质量评估 — 捕获描述回归。
  *
- * These test that generated output is *useful for an AI agent*,
- * not just structurally valid. Each test targets a specific
- * regression we actually shipped and caught in review.
+ * 这些测试验证生成的输出*对 AI 智能体有用*，
+ * 而不仅仅是结构有效。每个测试都针对我们实际发布并在审查中捕获的特定回归。
  */
 describe('description quality evals', () => {
   // Regression: snapshot flags lost value hints (-d <N>, -s <sel>, -o <path>)

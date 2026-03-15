@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /**
- * dev:skill — Watch mode for SKILL.md template development.
+ * dev:skill — SKILL.md 模板开发的监听模式。
  *
- * Watches .tmpl files, regenerates SKILL.md files on change,
- * validates all $B commands immediately.
+ * 监听 .tmpl 文件，在更改时重新生成 SKILL.md 文件，
+ * 立即验证所有 $B 命令。
  */
 
 import { validateSkill } from '../test/helpers/skill-parser';
@@ -19,7 +19,7 @@ const TEMPLATES = [
 ];
 
 function regenerateAndValidate() {
-  // Regenerate
+  // 重新生成
   try {
     execSync('bun run scripts/gen-skill-docs.ts', { cwd: ROOT, stdio: 'pipe' });
   } catch (err: any) {
@@ -27,7 +27,7 @@ function regenerateAndValidate() {
     return;
   }
 
-  // Validate each generated file
+  // 验证每个生成的文件
   for (const { output } of TEMPLATES) {
     const fullPath = path.join(ROOT, output);
     if (!fs.existsSync(fullPath)) continue;
@@ -51,11 +51,11 @@ function regenerateAndValidate() {
   }
 }
 
-// Initial run
+// 初始运行
 console.log('  [watch] Watching *.md.tmpl files...');
 regenerateAndValidate();
 
-// Watch for changes
+// 监听更改
 for (const { tmpl } of TEMPLATES) {
   if (!fs.existsSync(tmpl)) continue;
   fs.watch(tmpl, () => {
@@ -64,7 +64,7 @@ for (const { tmpl } of TEMPLATES) {
   });
 }
 
-// Also watch commands.ts and snapshot.ts (source of truth changes)
+// 也监听 commands.ts 和 snapshot.ts（真实来源更改）
 const SOURCE_FILES = [
   path.join(ROOT, 'browse', 'src', 'commands.ts'),
   path.join(ROOT, 'browse', 'src', 'snapshot.ts'),
@@ -78,5 +78,5 @@ for (const src of SOURCE_FILES) {
   });
 }
 
-// Keep alive
+// 保持运行
 console.log('  [watch] Press Ctrl+C to stop\n');

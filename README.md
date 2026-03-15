@@ -1,626 +1,625 @@
 # gstack
 
-**gstack turns Claude Code from one generic assistant into a team of specialists you can summon on demand.**
+**gstack 将 Claude Code 从一个通用助手转变为你可以按需召唤的专家团队。**
 
-Eight opinionated workflow skills for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). Plan review, code review, one-command shipping, browser automation, QA testing, and engineering retrospectives — all as slash commands.
+为 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 打造的八个高度定制化的 workflow skill。计划评审、代码审查、一键发布、浏览器自动化、QA 测试以及工程回顾 — 一切尽在斜杠命令。
 
-### Without gstack
+### 没有 gstack
 
-- The agent takes your request literally — it never asks if you're building the right thing
-- It will implement exactly what you said, even when the real product is something bigger
-- "Review my PR" gives inconsistent depth every time
-- "Ship this" turns into a long back-and-forth about what to do
-- The agent can write code but can't see your app — it's half blind
-- You still do QA by hand: open browser, click around, check pages, squint at layouts
+- 智能体只会字面理解你的请求 — 它从不问你是否在构建正确的东西
+- 它会严格执行你说的，哪怕真正的产品远不止于此
+- “审查我的 PR”每次的深度都不一致
+- “发布这个”变成了关于该做什么的漫长来回讨论
+- 智能体可以编写代码但看不到你的应用 — 它是半盲的
+- 你仍需手动 QA：打开浏览器，点击各处，检查页面，眯着眼睛看布局
 
-### With gstack
+### 使用 gstack
 
-| Skill | Mode | What it does |
-|-------|------|--------------|
-| `/plan-ceo-review` | Founder / CEO | Rethink the problem. Find the 10-star product hiding inside the request. |
-| `/plan-eng-review` | Eng manager / tech lead | Lock in architecture, data flow, diagrams, edge cases, and tests. |
-| `/review` | Paranoid staff engineer | Find the bugs that pass CI but blow up in production. Triages Greptile review comments. |
-| `/ship` | Release engineer | Sync main, run tests, resolve Greptile reviews, push, open PR. For a ready branch, not for deciding what to build. |
-| `/browse` | QA engineer | Give the agent eyes. It logs in, clicks through your app, takes screenshots, catches breakage. Full QA pass in 60 seconds. |
-| `/qa` | QA lead | Systematic QA testing. On a feature branch, auto-analyzes your diff, identifies affected pages, and tests them. Also: full exploration, quick smoke test, regression mode. |
-| `/setup-browser-cookies` | Session manager | Import cookies from your real browser (Comet, Chrome, Arc, Brave, Edge) into the headless session. Test authenticated pages without logging in manually. |
-| `/retro` | Engineering manager | Team-aware retro: your deep-dive + per-person praise and growth opportunities for every contributor. |
+| Skill | 模式 | 功能 |
+|-------|------|------|
+| `/plan-ceo-review` | 创始人 / CEO | 重新思考问题。挖掘请求背后的 10 星产品。 |
+| `/plan-eng-review` | 工程经理 / 技术主管 | 锁定架构、数据流、图表、边界情况和测试。 |
+| `/review` | 多疑的资深工程师 | 发现那些通过 CI 但会在生产环境崩溃的 bug。对 Greptile 审查评论进行分类。 |
+| `/ship` | 发布工程师 | 同步 main、运行测试、解决 Greptile 审查、推送、打开 PR。用于准备好的分支，而非决定构建什么。 |
+| `/browse` | QA 工程师 | 给智能体一双眼睛。它登录、点击你的应用、截图、捕捉问题。60 秒完成完整 QA 流程。 |
+| `/qa` | QA 主管 | 系统化 QA 测试。在功能分支上，自动分析你的差异，识别受影响的页面，并对其进行测试。还有：全面探索、快速冒烟测试、回归模式。 |
+| `/setup-browser-cookies` | 会话管理器 | 从你的真实浏览器（Comet、Chrome、Arc、Brave、Edge）导入 Cookie 到无头会话。无需手动登录即可测试认证页面。 |
+| `/retro` | 工程经理 | 团队感知回顾：你的深度分析 + 每位贡献者的个人表扬和成长机会。 |
 
-## Demo: one feature, five modes
+## 演示：一个功能，五种模式
 
-I start almost every feature in plan mode. I describe what I want to build, then use `/plan-ceo-review` to pressure-test whether I am even building the right thing. Only after the product direction is locked do I shift into engineering, review, ship, and test.
+我几乎每个功能都从计划模式开始。我描述想构建什么，然后使用 `/plan-ceo-review` 来压力测试我是否在构建正确的东西。只有在产品方向锁定后，我才会转向工程、审查、发布和测试。
 
 ```
-You:   [enter plan mode, describe the feature]
-       I want to add seller photo upload to the listing app. Sellers
-       should be able to upload a photo of their item and we create
-       the listing from it.
+你：   [进入计划模式，描述功能]
+       我想在列表应用中添加卖家照片上传功能。卖家
+       应该能够上传他们物品的照片，然后我们据此创建
+       列表。
 
-You:   /plan-ceo-review
+你：   /plan-ceo-review
 
-Claude: "Photo upload" is not the feature. The real job is helping sellers
-        create listings that actually sell. Here's what the 10-star version
-        looks like: auto-identify the product from the photo, pull specs and
-        pricing comps from the web, draft the title and description, suggest
-        the best hero image...
+Claude：“照片上传”不是功能。真正的任务是帮助卖家
+        创建真正能卖出去的列表。10 星版本是这样的：
+        从照片中自动识别产品，从网上获取规格和
+        定价比较，草拟标题和描述，建议
+        最佳主图...
 
-You:   /plan-eng-review
+你：   /plan-eng-review
 
-Claude: [Architecture diagram, state machine for upload → classify → enrich
-        → draft pipeline, async job boundaries, failure modes, test matrix]
+Claude：[架构图、上传 → 分类 → 丰富 → 草拟流程的状态机、
+        异步作业边界、失败模式、测试矩阵]
 
-You:   [exit plan mode, implement the plan]
+你：   [退出计划模式，实施计划]
 
-You:   /review
+你：   /review
 
-Claude: Race condition: two tabs can overwrite cover-photo selection.
-        Trust boundary: pulling web data into draft generation creates
-        a prompt injection vector. Missing: orphan cleanup for failed uploads.
+Claude：竞态条件：两个标签页可能会覆盖封面照片选择。
+        信任边界：将网络数据拉入草稿生成会创建
+        提示词注入漏洞。缺失：失败上传的孤立文件清理。
 
-You:   (fix the issues)
+你：   (修复问题)
 
-You:   /ship
+你：   /ship
 
-Claude: [Syncs main, runs tests, pushes branch, opens PR — 6 tool calls, done]
+Claude：[同步 main、运行测试、推送分支、打开 PR — 6 个工具调用，完成]
 
-You:   /qa
+你：   /qa
 
-Claude: Analyzing branch diff... 8 files changed, 3 routes affected.
-        [Tests /listings/new, /listings/:id, /api/listings against localhost:3000]
-        All 3 routes working. Upload + enrichment flow passes end to end.
+Claude：分析分支差异... 8 个文件变更，3 条路由受影响。
+        [在 localhost:3000 上测试 /listings/new、/listings/:id、/api/listings]
+        所有 3 条路由正常工作。上传 + 丰富流程端到端通过。
 
-You:   /setup-browser-cookies staging.myapp.com
+你：   /setup-browser-cookies staging.myapp.com
 
-Claude: Imported 8 cookies for staging.myapp.com from Chrome.
+Claude：从 Chrome 导入了 staging.myapp.com 的 8 个 Cookie。
 
-You:   /qa https://staging.myapp.com --quick
+你：   /qa https://staging.myapp.com --quick
 
-Claude: [Smoke test: homepage + 5 pages, 30 seconds]
-        Health Score: 91/100. No critical issues. 1 medium: mobile nav overlap.
+Claude：[冒烟测试：首页 + 5 个页面，30 秒]
+        健康评分：91/100。无严重问题。1 个中等：移动端导航重叠。
 ```
 
-## Who this is for
+## 目标用户
 
-You already use Claude Code heavily and want consistent, high-rigor workflows instead of one mushy generic mode. You want to tell the model what kind of brain to use right now — founder taste, engineering rigor, paranoid review, or fast execution.
+你已经在大量使用 Claude Code，希望获得一致、高严谨性的工作流，而不是一个模糊的通用模式。你想告诉模型现在该用哪种思维模式 — 创始人品味、工程严谨、多疑审查或快速执行。
 
-This is not a prompt pack for beginners. It is an operating system for people who ship.
+这不是给初学者的提示词包。这是为交付者准备的操作系统。
 
-## How to fly: 10 sessions at once
+## 如何发挥最大威力：同时 10 个会话
 
-gstack is powerful with one Claude Code session. It is transformative with ten.
+gstack 在一个 Claude Code 会话中已经很强大。在十个会话中则具有变革性。
 
-[Conductor](https://conductor.build) runs multiple Claude Code sessions in parallel — each in its own isolated workspace. That means you can have one session running `/qa` on staging, another doing `/review` on a PR, a third implementing a feature, and seven more working on other branches. All at the same time.
+[Conductor](https://conductor.build) 可并行运行多个 Claude Code 会话 — 每个都在自己独立的工作空间中。这意味着你可以让一个会话在暂存环境上运行 `/qa`，另一个对 PR 进行 `/review`，第三个实现功能，还有七个在其他分支上工作。所有这一切同时进行。
 
-Each workspace gets its own isolated browser instance automatically — separate Chromium process, cookies, tabs, and logs stored in `.gstack/` inside each project root. No port collisions, no shared state, no configuration needed. `/browse` and `/qa` sessions never interfere with each other, even across ten parallel workspaces.
+每个工作空间会自动获得自己独立的浏览器实例 — 独立的 Chromium 进程、Cookie、标签页和日志存储在每个项目根目录下的 `.gstack/` 中。无端口冲突、无共享状态、无需配置。`/browse` 和 `/qa` 会话永远不会互相干扰，即使在十个并行工作空间中也是如此。
 
-This is the setup I use. One person, ten parallel agents, each with the right cognitive mode for its task. That is not incremental improvement. That is a different way of building software.
+这就是我使用的设置。一个人，十个并行智能体，每个都有适合其任务的认知模式。这不是渐进式改进。这是一种不同的构建软件方式。
 
-## Install
+## 安装
 
-**Requirements:** [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Git](https://git-scm.com/), [Bun](https://bun.sh/) v1.0+. `/browse` compiles a native binary — works on macOS and Linux (x64 and arm64).
+**要求：** [Claude Code](https://docs.anthropic.com/en/docs/claude-code)、[Git](https://git-scm.com/)、[Bun](https://bun.sh/) v1.0+。`/browse` 会编译一个原生二进制文件 — 适用于 macOS 和 Linux（x64 和 arm64）。
 
-### Step 1: Install on your machine
+### 第一步：在你的机器上安装
 
-Open Claude Code and paste this. Claude will do the rest.
+打开 Claude Code 并粘贴这个。Claude 会完成其余工作。
 
-> Install gstack: run `git clone https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup` then add a "gstack" section to CLAUDE.md that says to use the /browse skill from gstack for all web browsing, never use mcp\_\_claude-in-chrome\_\_\* tools, and lists the available skills: /plan-ceo-review, /plan-eng-review, /review, /ship, /browse, /qa, /setup-browser-cookies, /retro. Then ask the user if they also want to add gstack to the current project so teammates get it.
+> 安装 gstack：运行 `git clone https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup`，然后在 CLAUDE.md 中添加一个“gstack”部分，说明所有网页浏览都使用 gstack 的 /browse skill，永远不要使用 mcp__claude-in-chrome__* 工具，并列出可用的 skill：/plan-ceo-review、/plan-eng-review、/review、/ship、/browse、/qa、/setup-browser-cookies、/retro。然后询问用户是否还想将 gstack 添加到当前项目，以便队友也能使用。
 
-### Step 2: Add to your repo so teammates get it (optional)
+### 第二步：添加到你的仓库以便队友获得（可选）
 
-> Add gstack to this project: run `cp -Rf ~/.claude/skills/gstack .claude/skills/gstack && rm -rf .claude/skills/gstack/.git && cd .claude/skills/gstack && ./setup` then add a "gstack" section to this project's CLAUDE.md that says to use the /browse skill from gstack for all web browsing, never use mcp\_\_claude-in-chrome\_\_\* tools, lists the available skills: /plan-ceo-review, /plan-eng-review, /review, /ship, /browse, /qa, /setup-browser-cookies, /retro, and tells Claude that if gstack skills aren't working, run `cd .claude/skills/gstack && ./setup` to build the binary and register skills.
+> 将 gstack 添加到此项目：运行 `cp -Rf ~/.claude/skills/gstack .claude/skills/gstack && rm -rf .claude/skills/gstack/.git && cd .claude/skills/gstack && ./setup`，然后在此项目的 CLAUDE.md 中添加一个“gstack”部分，说明所有网页浏览都使用 gstack 的 /browse skill，永远不要使用 mcp__claude-in-chrome__* 工具，列出可用的 skill：/plan-ceo-review、/plan-eng-review、/review、/ship、/browse、/qa、/setup-browser-cookies、/retro，并告诉 Claude 如果 gstack skill 不工作，运行 `cd .claude/skills/gstack && ./setup` 来构建二进制文件并注册 skill。
 
-Real files get committed to your repo (not a submodule), so `git clone` just works. The binary and node\_modules are gitignored — teammates just need to run `cd .claude/skills/gstack && ./setup` once to build (or `/browse` handles it automatically on first use).
+真实文件会被提交到你的仓库（不是子模块），所以 `git clone` 就能正常工作。二进制文件和 node_modules 被 git 忽略 — 队友只需运行一次 `cd .claude/skills/gstack && ./setup` 来构建（或者 `/browse` 在首次使用时会自动处理）。
 
-### What gets installed
+### 安装内容
 
-- Skill files (Markdown prompts) in `~/.claude/skills/gstack/` (or `.claude/skills/gstack/` for project installs)
-- Symlinks at `~/.claude/skills/browse`, `~/.claude/skills/qa`, `~/.claude/skills/review`, etc. pointing into the gstack directory
-- Browser binary at `browse/dist/browse` (~58MB, gitignored)
-- `node_modules/` (gitignored)
-- `/retro` saves JSON snapshots to `.context/retros/` in your project for trend tracking
+- Skill 文件（Markdown 提示词）位于 `~/.claude/skills/gstack/`（或项目安装的 `.claude/skills/gstack/`）
+- `~/.claude/skills/browse`、`~/.claude/skills/qa`、`~/.claude/skills/review` 等处的符号链接指向 gstack 目录
+- 浏览器二进制文件位于 `browse/dist/browse`（约 58MB，git 忽略）
+- `node_modules/`（git 忽略）
+- `/retro` 将 JSON 快照保存到项目中的 `.context/retros/` 用于趋势跟踪
 
-Everything lives inside `.claude/`. Nothing touches your PATH or runs in the background.
+所有内容都在 `.claude/` 内部。不会触及你的 PATH 或在后台运行。
 
 ---
 
 ```
 +----------------------------------------------------------------------------+
 |                                                                            |
-|   Are you a great software engineer who loves to write 10K LOC/day         |
-|   and land 10 PRs a day like Garry?                                        |
+|   你是一位热爱每天写 10K 行代码并像 Garry 一样每天合并 10 个 PR 的出色软件工程师吗？        |
 |                                                                            |
-|   Come work at YC: ycombinator.com/software                                |
+|   来 YC 工作吧：ycombinator.com/software                                |
 |                                                                            |
-|   Extremely competitive salary and equity.                                 |
-|   Now hiring in San Francisco, Dogpatch District.                          |
-|   Come join the revolution.                                                |
+|   极具竞争力的薪资和股权。                                                 |
+|   正在旧金山 Dogpatch 区招聘。                                            |
+|   来加入这场革命吧。                                                      |
 |                                                                            |
 +----------------------------------------------------------------------------+
 ```
 
 ---
 
-## How I use these skills
+## 我如何使用这些 skill
 
-Created by [Garry Tan](https://x.com/garrytan), President & CEO of [Y Combinator](https://www.ycombinator.com/).
+由 [Garry Tan](https://x.com/garrytan) 创建，[Y Combinator](https://www.ycombinator.com/) 总裁兼 CEO。
 
-I built gstack because I do not want AI coding tools stuck in one mushy mode.
+我构建 gstack 是因为我不希望 AI 编程工具被困在一个模糊的模式中。
 
-Planning is not review. Review is not shipping. Founder taste is not engineering rigor. If you blur all of that together, you usually get a mediocre blend of all four.
+计划不是审查。审查不是发布。创始人品味不是工程严谨。如果你把所有这些混在一起，通常会得到一个四者的平庸混合体。
 
-I want explicit gears.
+我想要明确的档位。
 
-These skills let me tell the model what kind of brain I want right now. I can switch cognitive modes on demand — founder, eng manager, paranoid reviewer, release machine. That is the unlock.
+这些 skill 让我告诉模型我现在想要哪种思维模式。我可以按需切换认知模式 — 创始人、工程经理、多疑的审查者、发布机器。这就是关键。
 
 ---
 
 ## `/plan-ceo-review`
 
-This is my **founder mode**.
+这是我的**创始人模式**。
 
-This is where I want the model to think with taste, ambition, user empathy, and a long time horizon. I do not want it taking the request literally. I want it asking a more important question first:
+这是我希望模型带着品味、野心、用户同理心和长远眼光思考的地方。我不希望它字面理解请求。我希望它先问一个更重要的问题：
 
-**What is this product actually for?**
+**这个产品到底是为了什么？**
 
-I think of this as **Brian Chesky mode**.
+我把这看作**Brian Chesky 模式**。
 
-The point is not to implement the obvious ticket. The point is to rethink the problem from the user's point of view and find the version that feels inevitable, delightful, and maybe even a little magical.
+重点不是实现明显的工单。重点是从用户的角度重新思考问题，找到那个感觉不可避免、令人愉悦，甚至有点神奇的版本。
 
-### Example
+### 示例
 
-Say I am building a Craigslist-style listing app and I say:
+假设我正在构建一个 Craigslist 风格的列表应用，我说：
 
-> "Let sellers upload a photo for their item."
+> “让卖家上传他们物品的照片。”
 
-A weak assistant will add a file picker and save an image.
+一个弱助手会添加一个文件选择器并保存图片。
 
-That is not the real product.
+那不是真正的产品。
 
-In `/plan-ceo-review`, I want the model to ask whether "photo upload" is even the feature. Maybe the real feature is helping someone create a listing that actually sells.
+在 `/plan-ceo-review` 中，我希望模型质疑“照片上传”是否就是功能。也许真正的功能是帮助别人创建真正能卖出去的列表。
 
-If that is the real job, the whole plan changes.
+如果那是真正的任务，整个计划就变了。
 
-Now the model should ask:
+现在模型应该问：
 
-* Can we identify the product from the photo?
-* Can we infer the SKU or model number?
-* Can we search the web and draft the title and description automatically?
-* Can we pull specs, category, and pricing comps?
-* Can we suggest which photo will convert best as the hero image?
-* Can we detect when the uploaded photo is ugly, dark, cluttered, or low-trust?
-* Can we make the experience feel premium instead of like a dead form from 2007?
+* 我们能从照片中识别产品吗？
+* 我们能推断 SKU 或型号吗？
+* 我们能搜索网络并自动草拟标题和描述吗？
+* 我们能获取规格、类别和定价比较吗？
+* 我们能建议哪张照片作为主图转化率最高吗？
+* 我们能检测上传的照片何时丑陋、昏暗、杂乱或低信任度吗？
+* 我们能让体验感觉高级，而不是像 2007 年的死板表单吗？
 
-That is what `/plan-ceo-review` does for me.
+这就是 `/plan-ceo-review` 为我做的。
 
-It does not just ask, "how do I add this feature?"
-It asks, **"what is the 10-star product hiding inside this request?"**
+它不只是问，“我如何添加这个功能？”
+它问，**“隐藏在这个请求背后的 10 星产品是什么？”**
 
-That is a very different kind of power.
+那是一种非常不同的力量。
 
 ---
 
 ## `/plan-eng-review`
 
-This is my **eng manager mode**.
+这是我的**工程经理模式**。
 
-Once the product direction is right, I want a different kind of intelligence entirely. I do not want more sprawling ideation. I do not want more "wouldn't it be cool if." I want the model to become my best technical lead.
+一旦产品方向正确，我想要一种完全不同的智能。我不想要更多漫无边际的构思。我不想要更多“如果这样不是很酷吗”。我想要模型成为我最好的技术主管。
 
-This mode should nail:
+这个模式应该搞定：
 
-* architecture
-* system boundaries
-* data flow
-* state transitions
-* failure modes
-* edge cases
-* trust boundaries
-* test coverage
+* 架构
+* 系统边界
+* 数据流
+* 状态转换
+* 失败模式
+* 边界情况
+* 信任边界
+* 测试覆盖
 
-And one surprisingly big unlock for me: **diagrams**.
+以及对我来说一个令人惊讶的大关键：**图表**。
 
-LLMs get way more complete when you force them to draw the system. Sequence diagrams, state diagrams, component diagrams, data-flow diagrams, even test matrices. Diagrams force hidden assumptions into the open. They make hand-wavy planning much harder.
+当你强迫大语言模型绘制系统时，它们会变得更加完整。时序图、状态图、组件图、数据流图，甚至测试矩阵。图表迫使隐藏的假设浮出水面。它们让空泛的计划变得困难得多。
 
-So `/plan-eng-review` is where I want the model to build the technical spine that can carry the product vision.
+所以 `/plan-eng-review` 是我希望模型构建能够承载产品愿景的技术支柱的地方。
 
-### Example
+### 示例
 
-Take the same listing app example.
+以同样的列表应用为例。
 
-Let's say `/plan-ceo-review` already did its job. We decided the real feature is not just photo upload. It is a smart listing flow that:
+假设 `/plan-ceo-review` 已经完成了它的工作。我们决定真正的功能不只是照片上传。它是一个智能列表流程，能够：
 
-* uploads photos
-* identifies the product
-* enriches the listing from the web
-* drafts a strong title and description
-* suggests the best hero image
+* 上传照片
+* 识别产品
+* 从网络丰富列表信息
+* 草拟一个强有力的标题和描述
+* 建议最佳主图
 
-Now `/plan-eng-review` takes over.
+现在 `/plan-eng-review` 接管。
 
-Now I want the model to answer questions like:
+现在我希望模型回答这样的问题：
 
-* What is the architecture for upload, classification, enrichment, and draft generation?
-* Which steps happen synchronously, and which go to background jobs?
-* Where are the boundaries between app server, object storage, vision model, search/enrichment APIs, and the listing database?
-* What happens if upload succeeds but enrichment fails?
-* What happens if product identification is low-confidence?
-* How do retries work?
-* How do we prevent duplicate jobs?
-* What gets persisted when, and what can be safely recomputed?
+* 上传、分类、丰富和草稿生成的架构是什么？
+* 哪些步骤同步发生，哪些进入后台作业？
+* 应用服务器、对象存储、视觉模型、搜索/丰富 API 和列表数据库之间的边界在哪里？
+* 如果上传成功但丰富失败会发生什么？
+* 如果产品识别是低置信度会发生什么？
+* 重试如何工作？
+* 我们如何防止重复作业？
+* 什么在何时被持久化，什么可以安全地重新计算？
 
-And this is where I want diagrams — architecture diagrams, state models, data-flow diagrams, test matrices. Diagrams force hidden assumptions into the open. They make hand-wavy planning much harder.
+这就是我想要图表的地方 — 架构图、状态模型、数据流图、测试矩阵。图表迫使隐藏的假设浮出水面。它们让空泛的计划变得困难得多。
 
-That is `/plan-eng-review`.
+那就是 `/plan-eng-review`。
 
-Not "make the idea smaller."
-**Make the idea buildable.**
+不是“让想法变小”。
+**让想法可构建。**
 
 ---
 
 ## `/review`
 
-This is my **paranoid staff engineer mode**.
+这是我的**多疑的资深工程师模式**。
 
-Passing tests do not mean the branch is safe.
+通过测试不意味着分支是安全的。
 
-`/review` exists because there is a whole class of bugs that can survive CI and still punch you in the face in production. This mode is not about dreaming bigger. It is not about making the plan prettier. It is about asking:
+`/review` 存在是因为有一整类 bug 可以在 CI 中存活，但仍会在生产环境中给你重击。这个模式不是关于梦想更大。不是关于让计划更漂亮。它是关于问：
 
-**What can still break?**
+**还有什么可能会出问题？**
 
-This is a structural audit, not a style nitpick pass. I want the model to look for things like:
+这是一个结构审计，不是风格挑剔。我希望模型寻找这样的东西：
 
-* N+1 queries
-* stale reads
-* race conditions
-* bad trust boundaries
-* missing indexes
-* escaping bugs
-* broken invariants
-* bad retry logic
-* tests that pass while missing the real failure mode
+* N+1 查询
+* 过时读取
+* 竞态条件
+* 糟糕的信任边界
+* 缺失索引
+* 转义 bug
+* 破坏的不变量
+* 糟糕的重试逻辑
+* 测试通过但缺失真正失败模式
 
-### Example
+### 示例
 
-Suppose the smart listing flow is implemented and the tests are green.
+假设智能列表流程已实现且测试通过。
 
-`/review` should still ask:
+`/review` 仍应该问：
 
-* Did I introduce an N+1 query when rendering listing photos or draft suggestions?
-* Am I trusting client-provided file metadata instead of validating the actual file?
-* Can two tabs race and overwrite cover-photo selection or item details?
-* Do failed uploads leave orphaned files in storage forever?
-* Can the "exactly one hero image" rule break under concurrency?
-* If enrichment APIs partially fail, do I degrade gracefully or save garbage?
-* Did I accidentally create a prompt injection or trust-boundary problem by pulling web data into draft generation?
+* 我在渲染列表照片或草稿建议时是否引入了 N+1 查询？
+* 我是否信任客户端提供的文件元数据而不是验证实际文件？
+* 两个标签页能否竞争并覆盖封面照片选择或物品详情？
+* 失败的上传是否会在存储中永远留下孤立文件？
+* “恰好一张主图”规则能否在并发下被打破？
+* 如果丰富 API 部分失败，我是优雅降级还是保存垃圾数据？
+* 我是否通过将网络数据拉入草稿生成意外创建了提示词注入或信任边界问题？
 
-That is the point of `/review`.
+这就是 `/review` 的重点。
 
-I do not want flattery here.
-I want the model imagining the production incident before it happens.
+我在这里不想要奉承。
+我想要模型在生产事故发生之前想象它。
 
 ---
 
 ## `/ship`
 
-This is my **release machine mode**.
+这是我的**发布机器模式**。
 
-Once I have decided what to build, nailed the technical plan, and run a serious review, I do not want more talking. I want execution.
+一旦我决定了构建什么，搞定了技术计划，并进行了认真的审查，我就不想要更多谈话。我想要执行。
 
-`/ship` is for the final mile. It is for a ready branch, not for deciding what to build.
+`/ship` 用于最后一英里。它用于准备好的分支，而非决定构建什么。
 
-This is where the model should stop behaving like a brainstorm partner and start behaving like a disciplined release engineer: sync with main, run the right tests, make sure the branch state is sane, update changelog or versioning if the repo expects it, push, and create or update the PR.
+这是模型应该停止表现得像头脑风暴伙伴，开始表现得像守纪律的发布工程师的地方：与 main 同步，运行正确的测试，确保分支状态正常，如果仓库期望则更新变更日志或版本控制，推送，并创建或更新 PR。
 
-Momentum matters here.
+这里势头很重要。
 
-A lot of branches die when the interesting work is done and only the boring release work is left. Humans procrastinate that part. AI should not.
+很多分支在有趣的工作完成后，只剩下无聊的发布工作时就夭折了。人类会拖延那部分。AI 不应该。
 
-### Example
+### 示例
 
-Suppose the smart listing flow is finished.
+假设智能列表流程已完成。
 
-The product thinking is done.
-The architecture is done.
-The review pass is done.
-Now the branch just needs to get landed.
+产品思考完成。
+架构完成。
+审查完成。
+现在分支只需要被合并。
 
-That is what `/ship` is for.
+那就是 `/ship` 所做的。
 
-It takes care of the repetitive release hygiene so I do not bleed energy on:
+它处理重复性的发布卫生，这样我就不会在这些事情上消耗精力：
 
-* syncing with main
-* rerunning tests
-* checking for weird branch state
-* updating changelog/version metadata
-* pushing the branch
-* opening or updating the PR
+* 与 main 同步
+* 重新运行测试
+* 检查奇怪的分支状态
+* 更新变更日志/版本元数据
+* 推送分支
+* 打开或更新 PR
 
-At this point I do not want more ideation.
-I want the plane landed.
+在这一点上，我不想要更多构思。
+我想要飞机降落。
 
 ---
 
-## Greptile integration
+## Greptile 集成
 
-[Greptile](https://greptile.com) is a YC company that reviews your PRs automatically. It catches real bugs — race conditions, security issues, things that pass CI and blow up in production. It has genuinely saved my ass more than once. I love these guys.
+[Greptile](https://greptile.com) 是一家 YC 公司，可自动审查你的 PR。它能发现真正的 bug — 竞态条件、安全问题、那些通过 CI 但在生产环境崩溃的东西。它真的不止一次救了我的命。我爱这些家伙。
 
-**Setup:** Install Greptile on your GitHub repo at [greptile.com](https://greptile.com) — it takes about 30 seconds. Once it's reviewing your PRs, gstack picks up its comments automatically. No additional configuration.
+**设置：** 在 [greptile.com](https://greptile.com) 上为你的 GitHub 仓库安装 Greptile — 大约需要 30 秒。一旦它开始审查你的 PR，gstack 会自动获取它的评论。无需额外配置。
 
-The problem with any automated reviewer is triage. Greptile is good, but not every comment is a real issue. Some are false positives. Some flag things you already fixed three commits ago. Without a triage layer, the comments pile up and you start ignoring them — which defeats the purpose.
+任何自动审查者的问题都是分类。Greptile 很好，但不是每条评论都是真正的问题。有些是误报。有些标记了你在三次提交前已经修复的东西。没有分类层，评论堆积如山，你开始忽略它们 — 这就违背了目的。
 
-gstack solves this. `/review` and `/ship` are now Greptile-aware. They read Greptile's comments, classify each one, and take action:
+gstack 解决了这个问题。`/review` 和 `/ship` 现在是 Greptile 感知的。它们读取 Greptile 的评论，对每条进行分类，并采取行动：
 
-- **Valid issues** get added to the critical findings and fixed before shipping
-- **Already-fixed issues** get an auto-reply acknowledging the catch
-- **False positives** get pushed back — you confirm, and a reply goes out explaining why it's wrong
+- **有效问题** 被添加到关键发现中并在发布前修复
+- **已修复问题** 获得自动回复确认发现
+- **误报** 被推回 — 你确认，然后发出回复解释为什么它是错的
 
-The result is a two-layer review: Greptile catches things asynchronously on the PR, then `/review` and `/ship` triage those findings as part of the normal workflow. Nothing falls through the cracks.
+结果是一个双层审查：Greptile 在 PR 上异步捕获问题，然后 `/review` 和 `/ship` 作为正常工作流的一部分对这些发现进行分类。没有东西会漏掉。
 
-It also learns. Every false positive you confirm gets saved to `~/.gstack/greptile-history.md`. Future runs auto-skip known FP patterns for your codebase. And `/retro` tracks Greptile's batting average over time — so you can see whether the signal-to-noise ratio is improving.
+它还会学习。你确认的每个误报都会保存到 `~/.gstack/greptile-history.md`。未来的运行会自动跳过你代码库的已知 FP 模式。而 `/retro` 会随着时间推移跟踪 Greptile 的击球率 — 所以你可以看到信噪比是否在改善。
 
-### Example
+### 示例
 
 ```
-You:   /ship
+你：   /ship
 
-Claude: [syncs main, runs tests, pre-landing review...]
+Claude：[同步 main、运行测试、预合并审查...]
 
-        Greptile found 3 comments on this PR:
+        Greptile 在此 PR 上发现了 3 条评论：
 
-        [VALID] app/services/payment_service.rb:47 — Race condition:
-        concurrent charges can double-debit. Recommend DB-level advisory
-        lock around the charge block.
+        [有效] app/services/payment_service.rb:47 — 竞态条件：
+        并发扣款可能导致双重扣款。建议在扣款块周围使用
+        数据库级咨询锁。
         → https://github.com/you/app/pull/42#discussion_r123
 
-        [ALREADY FIXED] app/models/user.rb:12 — Missing null check
-        on email before downcase.
-        → Already fixed in commit abc1234. Auto-replying.
+        [已修复] app/models/user.rb:12 — 在 downcase 之前缺少
+        邮箱的 null 检查。
+        → 已在提交 abc1234 中修复。自动回复中。
 
-        [FALSE POSITIVE] lib/auth.rb:88 — "Token comparison should
-        use constant-time comparison." We already use
-        ActiveSupport::SecurityUtils.secure_compare here.
+        [误报] lib/auth.rb:88 — “令牌比较应该
+        使用恒定时间比较。” 我们在这里已经使用了
+        ActiveSupport::SecurityUtils.secure_compare。
         → https://github.com/you/app/pull/42#discussion_r125
 
-        Fixing the race condition in payment_service.rb...
-        Applied advisory lock. Committed: fix: address Greptile
-        review — advisory lock on concurrent charges
+        修复 payment_service.rb 中的竞态条件...
+        应用了咨询锁。已提交：fix：解决 Greptile
+        审查 — 并发扣款的咨询锁
 
-        The auth token comment is a false positive — we're already
-        using secure_compare.
+        认证令牌评论是误报 — 我们已经
+        在使用 secure_compare。
 
-        Options for the false positive:
-          A) Reply to Greptile explaining (recommended)
-          B) Fix it anyway
-          C) Ignore
+        误报的选项：
+          A) 向 Greptile 回复解释（推荐）
+          B) 还是修复它
+          C) 忽略
 
-You:    A
+你：    A
 
-Claude: Replied to Greptile. Re-running tests after the fix...
-        All tests pass. Continuing to version bump.
+Claude：已回复 Greptile。修复后重新运行测试...
+        所有测试通过。继续版本升级。
 
-        [creates PR with Greptile Review section in body]
-        PR: https://github.com/you/app/pull/42
+        [在正文中创建带有 Greptile 审查部分的 PR]
+        PR：https://github.com/you/app/pull/42
 ```
 
-Three Greptile comments. One real fix. One auto-acknowledged. One false positive pushed back with a reply. Total extra time: about 30 seconds. And the PR body has the full audit trail.
+三条 Greptile 评论。一个真正的修复。一个自动确认。一个误报带着回复被推回。总额外时间：约 30 秒。并且 PR 正文有完整的审计跟踪。
 
 ---
 
 ## `/browse`
 
-This is my **QA engineer mode**.
+这是我的**QA 工程师模式**。
 
-`/browse` is the skill that closes the loop. Before it, the agent could think and code but was still half blind. It had to guess about UI state, auth flows, redirects, console errors, empty states, and broken layouts. Now it can just go look.
+`/browse` 是闭环的 skill。在此之前，智能体可以思考和编码，但仍然是半盲的。它不得不猜测 UI 状态、认证流程、重定向、控制台错误、空状态和破坏的布局。现在它可以直接去看。
 
-That is a real step-change. The full cycle becomes: plan, code, run the app, inspect the UI, reproduce the bug, verify the fix, ship. QA stops being "go click around manually" and becomes part of the same agentic loop. It gives the agent eyes. Now it can do the boring, high-context QA work itself: click through the app, catch breakage, verify the fix, and keep going. That feels like having a real operator in the machine.
+那是一个真正的阶梯式变化。完整周期变成：计划、编码、运行应用、检查 UI、重现 bug、验证修复、发布。QA 不再是“去手动点击”，而是成为同一个智能体循环的一部分。它给智能体一双眼睛。现在它可以自己做无聊的、高上下文的 QA 工作：点击应用、捕捉问题、验证修复，并继续前进。这感觉就像机器里有一个真正的操作员。
 
-It is a compiled binary that talks to a persistent Chromium daemon — built on [Playwright](https://playwright.dev/) by Microsoft. First call starts the browser (~3s). Every call after that: ~100-200ms. The browser stays running between commands, so cookies, tabs, and localStorage carry over.
+它是一个与持久化 Chromium 守护进程通信的编译二进制文件 — 基于微软的 [Playwright](https://playwright.dev/) 构建。首次调用启动浏览器（约 3 秒）。之后每次调用：约 100-200 毫秒。浏览器在命令之间保持运行，所以 Cookie、标签页和 localStorage 会延续。
 
-After I push a branch, I tell Claude to go check staging. It does the entire QA pass for me:
+在我推送分支后，我告诉 Claude 去检查暂存环境。它为我完成整个 QA 流程：
 
 ```
-You:   /browse staging.myapp.com — log in, test the signup flow, and check
-       every page I changed in this branch
+你：   /browse staging.myapp.com — 登录、测试注册流程，并检查
+       我在此分支中更改的每个页面
 
-Claude: [18 tool calls, ~60 seconds]
+Claude：[18 个工具调用，约 60 秒]
 
         > browse goto https://staging.myapp.com/signup
         > browse snapshot -i
         > browse fill @e2 "test@example.com"
         > browse fill @e3 "password123"
-        > browse click @e5                    (Submit)
+        > browse click @e5                    (提交)
         > browse screenshot /tmp/signup.png
         > Read /tmp/signup.png
 
-        Signup works. Redirected to onboarding. Now checking changed pages.
+        注册正常。重定向到入门引导。现在检查更改的页面。
 
         > browse goto https://staging.myapp.com/dashboard
         > browse screenshot /tmp/dashboard.png
         > Read /tmp/dashboard.png
         > browse console
 
-        Dashboard loads. No console errors. Charts render with sample data.
+        仪表板加载。无控制台错误。图表使用示例数据渲染。
 
         > browse goto https://staging.myapp.com/settings/billing
         > browse screenshot /tmp/billing.png
         > Read /tmp/billing.png
 
-        Billing page loads. Plan selector shows Free/Pro/Enterprise.
-        Stripe elements render correctly.
+        账单页面加载。计划选择器显示免费/专业/企业版。
+        Stripe 元素渲染正确。
 
         > browse goto https://staging.myapp.com/api/health
         > browse text
 
-        API health endpoint returns {"status":"ok","version":"2.4.1"}.
+        API 健康端点返回 {"status":"ok","version":"2.4.1"}。
 
-        All 4 pages load correctly. No console errors. No broken layouts.
-        Signup → onboarding → dashboard flow works end to end.
+        所有 4 个页面正确加载。无控制台错误。无破坏的布局。
+        注册 → 入门引导 → 仪表板流程端到端工作。
 ```
 
-18 tool calls, about a minute. It signed up a test user, navigated every page I changed, took screenshots, read them, checked the console for errors, and verified the API. That is a full QA pass. I did not open a browser.
+18 个工具调用，约一分钟。它注册了一个测试用户，导航了我更改的每个页面，截图，读取它们，检查控制台错误，并验证了 API。那是一个完整的 QA 流程。我没有打开浏览器。
 
-It works for reading documentation, verifying deployments, filling out forms, taking screenshots, comparing pages across environments, and anything else where Claude needs eyes on a live URL.
+它适用于阅读文档、验证部署、填写表单、截图、跨环境比较页面，以及任何 Claude 需要在实时 URL 上看到的东西。
 
-**Security note:** `/browse` runs a persistent Chromium session. Cookies, localStorage, and session state carry over between commands. Do not use it against sensitive production environments unless you intend to — it is a real browser with real state. The session auto-shuts down after 30 minutes of idle time.
+**安全说明：** `/browse` 运行一个持久化的 Chromium 会话。Cookie、localStorage 和会话状态在命令之间延续。除非你打算，否则不要在敏感的生产环境中使用它 — 它是一个具有真实状态的真实浏览器。会话在 30 分钟空闲时间后自动关闭。
 
-For the full command reference, technical internals, and architecture details, see [BROWSER.md](BROWSER.md).
+有关完整命令参考、技术内部和架构详细信息，请参阅 [BROWSER.md](BROWSER.md)。
 
 ---
 
 ## `/qa`
 
-This is my **QA lead mode**.
+这是我的**QA 主管模式**。
 
-`/browse` gives the agent eyes. `/qa` gives it a testing methodology.
+`/browse` 给智能体一双眼睛。`/qa` 给它一个测试方法论。
 
-The most common use case: you're on a feature branch, you just finished coding, and you want to verify everything works. Just say `/qa` — it reads your git diff, identifies which pages and routes your changes affect, spins up the browser, and tests each one. No URL required. No manual test plan. It figures out what to test from the code you changed.
-
-```
-You:   /qa
-
-Claude: Analyzing branch diff against main...
-        12 files changed: 3 controllers, 2 views, 4 services, 3 tests
-
-        Affected routes: /listings/new, /listings/:id, /api/listings
-        Detected app running on localhost:3000.
-
-        [Tests each affected page — navigates, fills forms, clicks buttons,
-        screenshots, checks console errors]
-
-        QA Report: 3 routes tested, all working.
-        - /listings/new: upload + enrichment flow works end to end
-        - /listings/:id: detail page renders correctly
-        - /api/listings: returns 200 with expected shape
-        No console errors. No regressions on adjacent pages.
-```
-
-Four modes:
-
-- **Diff-aware** (automatic on feature branches) — reads `git diff main`, identifies affected pages, tests them specifically. The fastest path from "I just wrote code" to "it works."
-- **Full** — systematic exploration of the entire app. 5-15 minutes depending on app size. Documents 5-10 well-evidenced issues.
-- **Quick** (`--quick`) — 30-second smoke test. Homepage + top 5 nav targets. Loads? Console errors? Broken links?
-- **Regression** (`--regression baseline.json`) — run full mode, then diff against a previous baseline. Which issues are fixed? Which are new? What's the score delta?
+最常见的用例：你在一个功能分支上，你刚完成编码，你想验证一切正常。只需说 `/qa` — 它读取你的 git 差异，识别你的更改影响哪些页面和路由，启动浏览器，并对每个进行测试。无需 URL。无需手动测试计划。它从你更改的代码中弄清楚要测试什么。
 
 ```
-You:   /qa https://staging.myapp.com
+你：   /qa
 
-Claude: [Explores 12 pages, fills 3 forms, tests 2 flows]
+Claude：分析与 main 的分支差异...
+        12 个文件变更：3 个控制器、2 个视图、4 个服务、3 个测试
 
-        QA Report: staging.myapp.com — Health Score: 72/100
+        受影响的路由：/listings/new、/listings/:id、/api/listings
+        检测到应用在 localhost:3000 上运行。
 
-        Top 3 Issues:
-        1. CRITICAL: Checkout form submits with empty required fields
-        2. HIGH: Mobile nav menu doesn't close after selecting an item
-        3. MEDIUM: Dashboard chart overlaps sidebar below 1024px
+        [测试每个受影响的页面 — 导航、填写表单、点击按钮、
+        截图、检查控制台错误]
 
-        [Full report with screenshots saved to .gstack/qa-reports/]
+        QA 报告：3 条路由测试，全部正常。
+        - /listings/new：上传 + 丰富流程端到端工作
+        - /listings/:id：详情页正确渲染
+        - /api/listings：返回 200 且符合预期形状
+        无控制台错误。相邻页面无回归。
 ```
 
-Reports and screenshots accumulate in `.gstack/qa-reports/` so you can track quality over time and compare runs.
+四种模式：
 
-**Testing authenticated pages:** Use `/setup-browser-cookies` first to import your real browser sessions, then `/qa` can test pages behind login.
+- **差异感知**（功能分支上自动）— 读取 `git diff main`，识别受影响的页面，专门测试它们。从“我刚写了代码”到“它工作了”的最快路径。
+- **全面** — 整个应用的系统化探索。根据应用大小需要 5-15 分钟。记录 5-10 个有充分证据的问题。
+- **快速** (`--quick`) — 30 秒冒烟测试。首页 + 前 5 个导航目标。加载了吗？控制台错误？坏链接？
+- **回归** (`--regression baseline.json`) — 运行全面模式，然后与之前的基线进行比较。哪些问题已修复？哪些是新的？分数增量是多少？
+
+```
+你：   /qa https://staging.myapp.com
+
+Claude：[探索 12 个页面、填写 3 个表单、测试 2 个流程]
+
+        QA 报告：staging.myapp.com — 健康评分：72/100
+
+        前 3 个问题：
+        1. 严重：结账表单在必填字段为空时提交
+        2. 高：选择项目后移动端导航菜单未关闭
+        3. 中：1024px 以下仪表板图表与侧边栏重叠
+
+        [带截图的完整报告保存到 .gstack/qa-reports/]
+```
+
+报告和截图累积在 `.gstack/qa-reports/` 中，这样你可以随着时间推移跟踪质量并比较运行。
+
+**测试认证页面：** 首先使用 `/setup-browser-cookies` 导入你真实的浏览器会话，然后 `/qa` 可以测试登录后的页面。
 
 ---
 
 ## `/setup-browser-cookies`
 
-This is my **session manager mode**.
+这是我的**会话管理器模式**。
 
-Before `/qa` or `/browse` can test authenticated pages, they need cookies. Instead of manually logging in through the headless browser every time, `/setup-browser-cookies` imports your real sessions directly from your daily browser.
+在 `/qa` 或 `/browse` 可以测试认证页面之前，它们需要 Cookie。与其每次都通过无头浏览器手动登录，`/setup-browser-cookies` 直接从你日常使用的浏览器导入你真实的会话。
 
-It auto-detects installed Chromium browsers (Comet, Chrome, Arc, Brave, Edge), decrypts cookies via the macOS Keychain, and loads them into the Playwright session. An interactive picker UI lets you choose exactly which domains to import — no cookie values are ever displayed.
-
-```
-You:   /setup-browser-cookies
-
-Claude: Cookie picker opened — select the domains you want to import
-        in your browser, then tell me when you're done.
-
-        [You pick github.com, myapp.com in the browser UI]
-
-You:    done
-
-Claude: Imported 2 domains (47 cookies). Session is ready.
-```
-
-Or skip the UI entirely:
+它自动检测已安装的 Chromium 浏览器（Comet、Chrome、Arc、Brave、Edge），通过 macOS Keychain 解密 Cookie，并将它们加载到 Playwright 会话中。一个交互式选择器 UI 让你精确选择要导入哪些域 — 永远不会显示 Cookie 值。
 
 ```
-You:   /setup-browser-cookies github.com
+你：   /setup-browser-cookies
 
-Claude: Imported 12 cookies for github.com from Comet.
+Claude：Cookie 选择器已打开 — 在你的浏览器中选择要导入的域，
+        然后告诉我完成。
+
+        [你在浏览器 UI 中选择 github.com、myapp.com]
+
+你：    done
+
+Claude：已导入 2 个域（47 个 Cookie）。会话就绪。
 ```
 
-First import per browser triggers a macOS Keychain prompt — click "Allow" or "Always Allow."
+或者完全跳过 UI：
+
+```
+你：   /setup-browser-cookies github.com
+
+Claude：从 Comet 导入了 github.com 的 12 个 Cookie。
+```
+
+每个浏览器的首次导入会触发 macOS Keychain 提示 — 点击“允许”或“始终允许”。
 
 ---
 
 ## `/retro`
 
-This is my **engineering manager mode**.
+这是我的**工程经理模式**。
 
-At the end of the week I want to know what actually happened. Not vibes — data. `/retro` analyzes commit history, work patterns, and shipping velocity and writes a candid retrospective.
+在一周结束时，我想知道实际发生了什么。不是感觉 — 数据。`/retro` 分析提交历史、工作模式和交付速度，并撰写一份坦率的回顾。
 
-It is team-aware. It identifies who is running the command, gives you the deepest treatment on your own work, then breaks down every contributor with specific praise and growth opportunities — the kind of feedback you would actually give in a 1:1. It computes metrics like commits, LOC, test ratio, PR sizes, and fix ratio. It detects coding sessions from commit timestamps, finds hotspot files, tracks shipping streaks, and identifies the biggest ship of the week.
+它是团队感知的。它识别谁在运行命令，对你自己的工作给予最深入的处理，然后用具体的表扬和成长机会分解每位贡献者 — 那种你在一对一会议中实际会给出的反馈。它计算提交数、代码行数、测试比率、PR 大小和修复比率等指标。它从提交时间戳检测编码会话，找到热点文件，跟踪交付连续天数，并识别本周最大的交付。
 
 ```
-You:   /retro
+你：   /retro
 
-Claude: Week of Mar 1: 47 commits (3 contributors), 3.2k LOC, 38% tests, 12 PRs, peak: 10pm | Streak: 47d
+Claude：3 月 1 日那一周：47 次提交（3 位贡献者），3.2k 代码行数，38% 测试，12 个 PR，峰值：晚上 10 点 | 连续天数：47 天
 
-        ## Your Week
-        32 commits, +2.4k LOC, 41% tests. Peak hours: 9-11pm.
-        Biggest ship: cookie import system (browser decryption + picker UI).
-        What you did well: shipped a complete feature with encryption, UI, and
-        18 unit tests in one focused push...
+        ## 你的一周
+        32 次提交，+2.4k 代码行数，41% 测试。峰值时间：晚上 9-11 点。
+        最大交付：Cookie 导入系统（浏览器解密 + 选择器 UI）。
+        你做得好的地方：在一次专注的推送中交付了一个带有加密、UI 和
+        18 个单元测试的完整功能...
 
-        ## Team Breakdown
+        ## 团队细分
 
         ### Alice
-        12 commits focused on app/services/. Every PR under 200 LOC — disciplined.
-        Opportunity: test ratio at 12% — worth investing before payment gets more complex.
+        12 次提交专注于 app/services/。每个 PR 都在 200 代码行以下 — 守纪律。
+        机会：测试比率为 12% — 在支付变得更复杂之前值得投资。
 
         ### Bob
-        3 commits — fixed the N+1 query on dashboard. Small but high-impact.
-        Opportunity: only 1 active day this week — check if blocked on anything.
+        3 次提交 — 修复了仪表板上的 N+1 查询。小但高影响力。
+        机会：本周只有 1 个活跃日 — 检查是否在什么事情上受阻。
 
-        [Top 3 team wins, 3 things to improve, 3 habits for next week]
+        [前 3 个团队胜利，3 个改进点，下周的 3 个习惯]
 ```
 
-It saves a JSON snapshot to `.context/retros/` so the next run can show trends. Run `/retro compare` to see this week vs last week side by side.
+它将 JSON 快照保存到 `.context/retros/`，这样下次运行可以显示趋势。运行 `/retro compare` 可以并排查看本周与上周。
 
 ---
 
-## Troubleshooting
+## 故障排除
 
-**Skill not showing up in Claude Code?**
-Run `cd ~/.claude/skills/gstack && ./setup` (or `cd .claude/skills/gstack && ./setup` for project installs). This rebuilds symlinks so Claude can discover the skills.
+**Skill 在 Claude Code 中不显示？**
+运行 `cd ~/.claude/skills/gstack && ./setup`（或项目安装的 `cd .claude/skills/gstack && ./setup`）。这会重建符号链接，以便 Claude 可以发现 skill。
 
-**`/browse` fails or binary not found?**
-Run `cd ~/.claude/skills/gstack && bun install && bun run build`. This compiles the browser binary. Requires Bun v1.0+.
+**`/browse` 失败或找不到二进制文件？**
+运行 `cd ~/.claude/skills/gstack && bun install && bun run build`。这会编译浏览器二进制文件。需要 Bun v1.0+。
 
-**Project copy is stale?**
-Re-copy from global: `for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f .claude/skills/$s; done && rm -rf .claude/skills/gstack && cp -Rf ~/.claude/skills/gstack .claude/skills/gstack && rm -rf .claude/skills/gstack/.git && cd .claude/skills/gstack && ./setup`
+**项目副本过时？**
+从全局重新复制：`for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f .claude/skills/$s; done && rm -rf .claude/skills/gstack && cp -Rf ~/.claude/skills/gstack .claude/skills/gstack && rm -rf .claude/skills/gstack/.git && cd .claude/skills/gstack && ./setup`
 
-**`bun` not installed?**
-Install it: `curl -fsSL https://bun.sh/install | bash`
+**`bun` 未安装？**
+安装它：`curl -fsSL https://bun.sh/install | bash`
 
-## Upgrading
+## 升级
 
-Paste this into Claude Code:
+将其粘贴到 Claude Code 中：
 
-> Update gstack: run `cd ~/.claude/skills/gstack && git fetch origin && git reset --hard origin/main && ./setup`. If this project also has gstack at .claude/skills/gstack, update it too: run `for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f .claude/skills/$s; done && rm -rf .claude/skills/gstack && cp -Rf ~/.claude/skills/gstack .claude/skills/gstack && rm -rf .claude/skills/gstack/.git && cd .claude/skills/gstack && ./setup`
+> 更新 gstack：运行 `cd ~/.claude/skills/gstack && git fetch origin && git reset --hard origin/main && ./setup`。如果此项目在 .claude/skills/gstack 也有 gstack，也更新它：运行 `for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f .claude/skills/$s; done && rm -rf .claude/skills/gstack && cp -Rf ~/.claude/skills/gstack .claude/skills/gstack && rm -rf .claude/skills/gstack/.git && cd .claude/skills/gstack && ./setup`
 
-The `setup` script rebuilds the browser binary and re-symlinks skills. It takes a few seconds.
+`setup` 脚本重建浏览器二进制文件并重新链接 skill。需要几秒钟。
 
-## Uninstalling
+## 卸载
 
-Paste this into Claude Code:
+将其粘贴到 Claude Code 中：
 
-> Uninstall gstack: remove the skill symlinks by running `for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f ~/.claude/skills/$s; done` then run `rm -rf ~/.claude/skills/gstack` and remove the gstack section from CLAUDE.md. If this project also has gstack at .claude/skills/gstack, remove it by running `for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f .claude/skills/$s; done && rm -rf .claude/skills/gstack` and remove the gstack section from the project CLAUDE.md too.
+> 卸载 gstack：通过运行 `for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f ~/.claude/skills/$s; done` 移除 skill 符号链接，然后运行 `rm -rf ~/.claude/skills/gstack` 并从 CLAUDE.md 中移除 gstack 部分。如果此项目在 .claude/skills/gstack 也有 gstack，通过运行 `for s in browse plan-ceo-review plan-eng-review review ship retro qa setup-browser-cookies; do rm -f .claude/skills/$s; done && rm -rf .claude/skills/gstack` 移除它，并也从项目 CLAUDE.md 中移除 gstack 部分。
 
-## Development
+## 开发
 
-See [BROWSER.md](BROWSER.md) for the full development guide, architecture, and command reference.
+有关完整开发指南、架构和命令参考，请参阅 [BROWSER.md](BROWSER.md)。
 
-## License
+## 许可证
 
 MIT

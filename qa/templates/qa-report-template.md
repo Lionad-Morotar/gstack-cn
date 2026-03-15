@@ -1,79 +1,79 @@
-# QA Report: {APP_NAME}
+# QA 报告：{APP_NAME}
 
-| Field | Value |
+| 字段 | 值 |
 |-------|-------|
-| **Date** | {DATE} |
+| **日期** | {DATE} |
 | **URL** | {URL} |
-| **Scope** | {SCOPE or "Full app"} |
-| **Mode** | {full / quick / regression} |
-| **Duration** | {DURATION} |
-| **Pages visited** | {COUNT} |
-| **Screenshots** | {COUNT} |
-| **Framework** | {DETECTED or "Unknown"} |
+| **范围** | {SCOPE 或 "完整应用"} |
+| **模式** | {full / quick / regression} |
+| **持续时间** | {DURATION} |
+| **访问的页面** | {COUNT} |
+| **屏幕截图** | {COUNT} |
+| **框架** | {DETECTED 或 "未知"} |
 
-## Health Score: {SCORE}/100
+## 健康评分：{SCORE}/100
 
-| Category | Score |
+| 类别 | 分数 |
 |----------|-------|
-| Console | {0-100} |
-| Links | {0-100} |
-| Visual | {0-100} |
-| Functional | {0-100} |
+| 控制台 | {0-100} |
+| 链接 | {0-100} |
+| 视觉 | {0-100} |
+| 功能 | {0-100} |
 | UX | {0-100} |
-| Performance | {0-100} |
-| Accessibility | {0-100} |
+| 性能 | {0-100} |
+| 可访问性 | {0-100} |
 
-## Top 3 Things to Fix
+## 要修复的前 3 件事
 
-1. **{ISSUE-NNN}: {title}** — {one-line description}
-2. **{ISSUE-NNN}: {title}** — {one-line description}
-3. **{ISSUE-NNN}: {title}** — {one-line description}
+1. **{ISSUE-NNN}：{title}** — {一句话描述}
+2. **{ISSUE-NNN}：{title}** — {一句话描述}
+3. **{ISSUE-NNN}：{title}** — {一句话描述}
 
-## Console Health
+## 控制台健康
 
-| Error | Count | First seen |
+| 错误 | 计数 | 首次出现 |
 |-------|-------|------------|
-| {error message} | {N} | {URL} |
+| {错误消息} | {N} | {URL} |
 
-## Summary
+## 摘要
 
-| Severity | Count |
+| 严重程度 | 计数 |
 |----------|-------|
-| Critical | 0 |
-| High | 0 |
-| Medium | 0 |
-| Low | 0 |
-| **Total** | **0** |
+| 关键 | 0 |
+| 高 | 0 |
+| 中 | 0 |
+| 低 | 0 |
+| **总计** | **0** |
 
 ## Issues
 
-### ISSUE-001: {Short title}
+### ISSUE-001：{简短标题}
 
-| Field | Value |
+| 字段 | 值 |
 |-------|-------|
-| **Severity** | critical / high / medium / low |
-| **Category** | visual / functional / ux / content / performance / console / accessibility |
-| **URL** | {page URL} |
+| **严重程度** | critical / high / medium / low |
+| **类别** | visual / functional / ux / content / performance / console / accessibility |
+| **URL** | {页面 URL} |
 
-**Description:** {What is wrong, expected vs actual.}
+**描述：** {错误之处，预期与实际。}
 
-**Repro Steps:**
+**复现步骤：**
 
-1. Navigate to {URL}
-   ![Step 1](screenshots/issue-001-step-1.png)
-2. {Action}
-   ![Step 2](screenshots/issue-001-step-2.png)
-3. **Observe:** {what goes wrong}
-   ![Result](screenshots/issue-001-result.png)
+1. 导航到 {URL}
+   ![步骤 1](screenshots/issue-001-step-1.png)
+2. {操作}
+   ![步骤 2](screenshots/issue-001-step-2.png)
+3. **观察：** {出错的地方}
+   ![结果](screenshots/issue-001-result.png)
 
 ---
 
-## Regression (if applicable)
+## 回归（如果适用）
 
-| Metric | Baseline | Current | Delta |
+| 指标 | 基线 | 当前 | 增量 |
 |--------|----------|---------|-------|
-| Health score | {N} | {N} | {+/-N} |
+| 健康评分 | {N} | {N} | {+/-N} |
 | Issues | {N} | {N} | {+/-N} |
 
-**Fixed since baseline:** {list}
-**New since baseline:** {list}
+**自基线以来已修复：** {列表}
+**自基线以来新增：** {列表}

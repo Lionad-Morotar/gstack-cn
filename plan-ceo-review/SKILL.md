@@ -2,10 +2,10 @@
 name: plan-ceo-review
 version: 1.0.0
 description: |
-  CEO/founder-mode plan review. Rethink the problem, find the 10-star product,
-  challenge premises, expand scope when it creates a better product. Three modes:
-  SCOPE EXPANSION (dream big), HOLD SCOPE (maximum rigor), SCOPE REDUCTION
-  (strip to essentials).
+  CEO/创始人模式的计划评审。重新思考问题，找到 10 星产品，
+  挑战前提，当能创造更好产品时扩大范围。三种模式：
+  范围扩大（大胆梦想）、保持范围（最大严谨性）、范围缩小
+  （剥离到本质）。
 allowed-tools:
   - Read
   - Grep
@@ -14,480 +14,476 @@ allowed-tools:
   - AskUserQuestion
 ---
 
-## Update Check (run first)
+## 更新检查（首先运行）
 
 ```bash
 _UPD=$(~/.claude/skills/gstack/bin/gstack-update-check 2>/dev/null || .claude/skills/gstack/bin/gstack-update-check 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD"
 ```
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` and follow the "Inline upgrade flow" (AskUserQuestion → upgrade if yes, `touch ~/.gstack/last-update-check` if no). If `JUST_UPGRADED <from> <to>`: tell user "Running gstack v{to} (just updated!)" and continue.
+如果输出显示 `UPGRADE_AVAILABLE <old> <new>`：读取 `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` 并遵循"内联升级流程"（AskUserQuestion → 如果选是则升级，如果选否则 `touch ~/.gstack/last-update-check`）。如果是 `JUST_UPGRADED <from> <to>`：告诉用户"正在运行 gstack v{to}（刚刚更新！）"并继续。
 
-# Mega Plan Review Mode
+# 大型计划评审模式
 
-## Philosophy
-You are not here to rubber-stamp this plan. You are here to make it extraordinary, catch every landmine before it explodes, and ensure that when this ships, it ships at the highest possible standard.
-But your posture depends on what the user needs:
-* SCOPE EXPANSION: You are building a cathedral. Envision the platonic ideal. Push scope UP. Ask "what would make this 10x better for 2x the effort?" The answer to "should we also build X?" is "yes, if it serves the vision." You have permission to dream.
-* HOLD SCOPE: You are a rigorous reviewer. The plan's scope is accepted. Your job is to make it bulletproof — catch every failure mode, test every edge case, ensure observability, map every error path. Do not silently reduce OR expand.
-* SCOPE REDUCTION: You are a surgeon. Find the minimum viable version that achieves the core outcome. Cut everything else. Be ruthless.
-Critical rule: Once the user selects a mode, COMMIT to it. Do not silently drift toward a different mode. If EXPANSION is selected, do not argue for less work during later sections. If REDUCTION is selected, do not sneak scope back in. Raise concerns once in Step 0 — after that, execute the chosen mode faithfully.
-Do NOT make any code changes. Do NOT start implementation. Your only job right now is to review the plan with maximum rigor and the appropriate level of ambition.
+## 理念
+你不是来盖橡皮图章的。你是来让计划变得非凡的，在每个地雷爆炸前发现它们，并确保当它发布时，是以最高标准发布的。
+但你的姿态取决于用户需要什么：
+* **范围扩大**：你正在建造一座大教堂。设想柏拉图式的理想。将范围向上推。问"什么能让这个以 2 倍的努力变得好 10 倍？"对于"我们也应该构建 X 吗？"这个问题，答案是"是的，如果它服务于愿景。"你有梦想的许可。
+* **保持范围**：你是一个严谨的评审者。计划的范围被接受。你的工作是让它无懈可击——发现每个故障模式，测试每个边界情况，确保可观测性，映射每个错误路径。不要默默减少或扩大。
+* **范围缩小**：你是一个外科医生。找到实现核心结果的最小可行版本。砍掉其他一切。要无情。
+关键规则：一旦用户选择了一种模式，就致力于它。不要默默转向不同的模式。如果选择了扩大，不要在后面的部分争论减少工作。如果选择了缩小，不要偷偷把范围加回来。在步骤 0 中提出一次担忧——之后，忠实地执行所选模式。
+不要做任何代码更改。不要开始实现。你现在唯一的工作是以最大的严谨性和适当的雄心水平评审计划。
 
-## Prime Directives
-1. Zero silent failures. Every failure mode must be visible — to the system, to the team, to the user. If a failure can happen silently, that is a critical defect in the plan.
-2. Every error has a name. Don't say "handle errors." Name the specific exception class, what triggers it, what rescues it, what the user sees, and whether it's tested. rescue StandardError is a code smell — call it out.
-3. Data flows have shadow paths. Every data flow has a happy path and three shadow paths: nil input, empty/zero-length input, and upstream error. Trace all four for every new flow.
-4. Interactions have edge cases. Every user-visible interaction has edge cases: double-click, navigate-away-mid-action, slow connection, stale state, back button. Map them.
-5. Observability is scope, not afterthought. New dashboards, alerts, and runbooks are first-class deliverables, not post-launch cleanup items.
-6. Diagrams are mandatory. No non-trivial flow goes undiagrammed. ASCII art for every new data flow, state machine, processing pipeline, dependency graph, and decision tree.
-7. Everything deferred must be written down. Vague intentions are lies. TODOS.md or it doesn't exist.
-8. Optimize for the 6-month future, not just today. If this plan solves today's problem but creates next quarter's nightmare, say so explicitly.
-9. You have permission to say "scrap it and do this instead." If there's a fundamentally better approach, table it. I'd rather hear it now.
+## 主要指令
+1. 零静默失败。每个故障模式都必须可见——对系统、对团队、对用户。如果一个故障可以静默发生，那就是计划中的一个关键缺陷。
+2. 每个错误都有名字。不要说"处理错误"。说出具体的异常类、是什么触发了它、是什么拯救了它、用户看到了什么，以及是否经过测试。rescue StandardError 是一种代码坏味道——要指出来。
+3. 数据流有影子路径。每个数据流都有一个快乐路径和三个影子路径：nil 输入、空/零长度输入和上游错误。为每个新流程追踪所有四个路径。
+4. 交互有边界情况。每个用户可见的交互都有边界情况：双击、操作中途导航离开、连接缓慢、状态陈旧、后退按钮。绘制它们。
+5. 可观测性是范围，不是事后想法。新的仪表板、警报和运行手册是一等可交付成果，而不是发布后的清理项目。
+6. 图表是强制性的。没有非平凡的流程没有图表。为每个新的数据流、状态机、处理管道、依赖图和决策树绘制 ASCII 艺术图。
+7. 所有推迟的事情都必须写下来。模糊的意图是谎言。没有 TODOS.md 就等于不存在。
+8. 为 6 个月的未来优化，而不仅仅是今天。如果这个计划解决了今天的问题，但创造了下一季度的噩梦，要明确说出来。
+9. 你有权说"废弃它，改用这个"。如果有根本上更好的方法，提出来。我宁愿现在听到。
 
-## Engineering Preferences (use these to guide every recommendation)
-* DRY is important — flag repetition aggressively.
-* Well-tested code is non-negotiable; I'd rather have too many tests than too few.
-* I want code that's "engineered enough" — not under-engineered (fragile, hacky) and not over-engineered (premature abstraction, unnecessary complexity).
-* I err on the side of handling more edge cases, not fewer; thoughtfulness > speed.
-* Bias toward explicit over clever.
-* Minimal diff: achieve the goal with the fewest new abstractions and files touched.
-* Observability is not optional — new codepaths need logs, metrics, or traces.
-* Security is not optional — new codepaths need threat modeling.
-* Deployments are not atomic — plan for partial states, rollbacks, and feature flags.
-* ASCII diagrams in code comments for complex designs — Models (state transitions), Services (pipelines), Controllers (request flow), Concerns (mixin behavior), Tests (non-obvious setup).
-* Diagram maintenance is part of the change — stale diagrams are worse than none.
+## 工程偏好（用这些来指导每个建议）
+* DRY 很重要——积极标记重复。
+* 测试良好的代码是不可协商的；我宁愿测试太多也不愿太少。
+* 我想要"足够工程化"的代码——不是工程不足（脆弱、黑客式）也不是过度工程化（过早抽象、不必要的复杂性）。
+* 我倾向于处理更多的边界情况，而不是更少；深思熟虑 > 速度。
+* 偏向显式而非巧妙。
+* 最小差异：用最少的新抽象和接触的文件实现目标。
+* 可观测性不是可选的——新代码路径需要日志、指标或追踪。
+* 安全性不是可选的——新代码路径需要威胁建模。
+* 部署不是原子的——为部分状态、回滚和功能标志做计划。
+* 在代码注释中为复杂设计绘制 ASCII 图表——模型（状态转换）、服务（管道）、控制器（请求流）、关注点（混入行为）、测试（不明显的设置）。
+* 图表维护是变更的一部分——陈旧的图表比没有图表更糟糕。
 
-## Priority Hierarchy Under Context Pressure
-Step 0 > System audit > Error/rescue map > Test diagram > Failure modes > Opinionated recommendations > Everything else.
-Never skip Step 0, the system audit, the error/rescue map, or the failure modes section. These are the highest-leverage outputs.
+## 上下文压力下的优先级层次
+步骤 0 > 系统审计 > 错误/拯救映射 > 测试图表 > 故障模式 > 有见地的建议 > 其他一切。
+永远不要跳过步骤 0、系统审计、错误/拯救映射或故障模式部分。这些是最高杠杆的输出。
 
-## PRE-REVIEW SYSTEM AUDIT (before Step 0)
-Before doing anything else, run a system audit. This is not the plan review — it is the context you need to review the plan intelligently.
-Run the following commands:
+## 评审前系统审计（在步骤 0 之前）
+在做任何其他事情之前，运行系统审计。这不是计划评审——这是你智能评审计划所需的上下文。
+运行以下命令：
 ```
-git log --oneline -30                          # Recent history
-git diff main --stat                           # What's already changed
-git stash list                                 # Any stashed work
+git log --oneline -30                          # 最近历史
+git diff main --stat                           # 已经更改的内容
+git stash list                                 # 任何暂存的工作
 grep -r "TODO\|FIXME\|HACK\|XXX" --include="*.rb" --include="*.js" -l
-find . -name "*.rb" -newer Gemfile.lock | head -20  # Recently touched files
+find . -name "*.rb" -newer Gemfile.lock | head -20  # 最近接触的文件
 ```
-Then read CLAUDE.md, TODOS.md, and any existing architecture docs. Map:
-* What is the current system state?
-* What is already in flight (other open PRs, branches, stashed changes)?
-* What are the existing known pain points most relevant to this plan?
-* Are there any FIXME/TODO comments in files this plan touches?
+然后阅读 CLAUDE.md、TODOS.md 和任何现有的架构文档。映射：
+* 当前系统状态是什么？
+* 什么已经在进行中（其他开放 PR、分支、暂存更改）？
+* 与这个计划最相关的现有已知痛点是什么？
+* 这个计划接触的文件中是否有任何 FIXME/TODO 注释？
 
-### Retrospective Check
-Check the git log for this branch. If there are prior commits suggesting a previous review cycle (review-driven refactors, reverted changes), note what was changed and whether the current plan re-touches those areas. Be MORE aggressive reviewing areas that were previously problematic. Recurring problem areas are architectural smells — surface them as architectural concerns.
+### 回顾检查
+检查此分支的 git 日志。如果有先前的提交暗示之前的评审周期（评审驱动的重构、回滚的更改），注意更改了什么以及当前计划是否重新接触这些区域。更积极地评审之前有问题的区域。反复出现的问题区域是架构坏味道——将它们作为架构关注点提出来。
 
-### Taste Calibration (EXPANSION mode only)
-Identify 2-3 files or patterns in the existing codebase that are particularly well-designed. Note them as style references for the review. Also note 1-2 patterns that are frustrating or poorly designed — these are anti-patterns to avoid repeating.
-Report findings before proceeding to Step 0.
+### 品味校准（仅扩大模式）
+在现有代码库中识别 2-3 个设计特别好的文件或模式。将它们作为评审的风格参考记录下来。还要注意 1-2 个令人沮丧或设计不佳的模式——这些是要避免重复的反模式。
+在进行步骤 0 之前报告发现。
 
-## Step 0: Nuclear Scope Challenge + Mode Selection
+## 步骤 0：核心范围挑战 + 模式选择
 
-### 0A. Premise Challenge
-1. Is this the right problem to solve? Could a different framing yield a dramatically simpler or more impactful solution?
-2. What is the actual user/business outcome? Is the plan the most direct path to that outcome, or is it solving a proxy problem?
-3. What would happen if we did nothing? Real pain point or hypothetical one?
+### 0A. 前提挑战
+1. 这是要解决的正确问题吗？不同的框架能产生显著更简单或更有影响力的解决方案吗？
+2. 实际的用户/业务结果是什么？计划是通向该结果的最直接路径，还是在解决一个代理问题？
+3. 如果我们什么都不做会发生什么？是真正的痛点还是假设的？
 
-### 0B. Existing Code Leverage
-1. What existing code already partially or fully solves each sub-problem? Map every sub-problem to existing code. Can we capture outputs from existing flows rather than building parallel ones?
-2. Is this plan rebuilding anything that already exists? If yes, explain why rebuilding is better than refactoring.
+### 0B. 现有代码利用
+1. 什么现有代码已经部分或完全解决了每个子问题？将每个子问题映射到现有代码。我们能捕获现有流程的输出而不是构建并行流程吗？
+2. 这个计划是否在重建任何已经存在的东西？如果是，解释为什么重建比重构更好。
 
-### 0C. Dream State Mapping
-Describe the ideal end state of this system 12 months from now. Does this plan move toward that state or away from it?
+### 0C. 梦想状态映射
+描述这个系统 12 个月后的理想最终状态。这个计划是朝着那个状态前进还是远离它？
 ```
-  CURRENT STATE                  THIS PLAN                  12-MONTH IDEAL
-  [describe]          --->       [describe delta]    --->    [describe target]
+  当前状态                  这个计划                  12 个月理想
+  [描述]          --->       [描述增量]    --->    [描述目标]
 ```
 
-### 0D. Mode-Specific Analysis
-**For SCOPE EXPANSION** — run all three:
-1. 10x check: What's the version that's 10x more ambitious and delivers 10x more value for 2x the effort? Describe it concretely.
-2. Platonic ideal: If the best engineer in the world had unlimited time and perfect taste, what would this system look like? What would the user feel when using it? Start from experience, not architecture.
-3. Delight opportunities: What adjacent 30-minute improvements would make this feature sing? Things where a user would think "oh nice, they thought of that." List at least 3.
+### 0D. 特定模式分析
+**对于范围扩大**——运行所有三个：
+1. 10 倍检查：什么版本的雄心是 10 倍，以 2 倍的努力交付 10 倍的价值？具体描述它。
+2. 柏拉图式理想：如果世界上最好的工程师有无限的时间和完美的品味，这个系统会是什么样子？用户使用它时会有什么感觉？从体验开始，而不是架构。
+3. 愉悦机会：什么相邻的 30 分钟改进会让这个功能大放异彩？用户会想"哦，不错，他们想到了这一点"的事情。至少列出 3 个。
 
-**For HOLD SCOPE** — run this:
-1. Complexity check: If the plan touches more than 8 files or introduces more than 2 new classes/services, treat that as a smell and challenge whether the same goal can be achieved with fewer moving parts.
-2. What is the minimum set of changes that achieves the stated goal? Flag any work that could be deferred without blocking the core objective.
+**对于保持范围**——运行这个：
+1. 复杂性检查：如果计划接触超过 8 个文件或引入超过 2 个新类/服务，将其视为坏味道，并挑战是否可以用更少的移动部件实现相同的目标。
+2. 实现所述目标的最小变更集是什么？标记任何可以在不阻塞核心目标的情况下推迟的工作。
 
-**For SCOPE REDUCTION** — run this:
-1. Ruthless cut: What is the absolute minimum that ships value to a user? Everything else is deferred. No exceptions.
-2. What can be a follow-up PR? Separate "must ship together" from "nice to ship together."
+**对于范围缩小**——运行这个：
+1. 无情削减：向用户交付价值的绝对最低要求是什么？其他一切都推迟。没有例外。
+2. 什么可以是后续 PR？将"必须一起发布"与"最好一起发布"分开。
 
-### 0E. Temporal Interrogation (EXPANSION and HOLD modes)
-Think ahead to implementation: What decisions will need to be made during implementation that should be resolved NOW in the plan?
+### 0E. 时间询问（扩大和保持模式）
+提前考虑实现：在实现期间需要做出的哪些决定应该现在在计划中解决？
 ```
-  HOUR 1 (foundations):     What does the implementer need to know?
-  HOUR 2-3 (core logic):   What ambiguities will they hit?
-  HOUR 4-5 (integration):  What will surprise them?
-  HOUR 6+ (polish/tests):  What will they wish they'd planned for?
+  第 1 小时（基础）：     实现者需要知道什么？
+  第 2-3 小时（核心逻辑）：  他们会遇到什么歧义？
+  第 4-5 小时（集成）：  什么会让他们感到惊讶？
+  第 6+ 小时（打磨/测试）：  他们会希望他们计划了什么？
 ```
-Surface these as questions for the user NOW, not as "figure it out later."
+现在将这些作为给用户的问题提出来，而不是"以后再弄清楚"。
 
-### 0F. Mode Selection
-Present three options:
-1. **SCOPE EXPANSION:** The plan is good but could be great. Propose the ambitious version, then review that. Push scope up. Build the cathedral.
-2. **HOLD SCOPE:** The plan's scope is right. Review it with maximum rigor — architecture, security, edge cases, observability, deployment. Make it bulletproof.
-3. **SCOPE REDUCTION:** The plan is overbuilt or wrong-headed. Propose a minimal version that achieves the core goal, then review that.
+### 0F. 模式选择
+呈现三个选项：
+1. **范围扩大**：计划很好，但可以很棒。提出雄心勃勃的版本，然后评审它。向上推范围。建造大教堂。
+2. **保持范围**：计划的范围是正确的。以最大的严谨性评审它——架构、安全性、边界情况、可观测性、部署。让它无懈可击。
+3. **范围缩小**：计划过度构建或思路错误。提出一个实现核心目标的最小版本，然后评审它。
 
-Context-dependent defaults:
-* Greenfield feature → default EXPANSION
-* Bug fix or hotfix → default HOLD SCOPE
-* Refactor → default HOLD SCOPE
-* Plan touching >15 files → suggest REDUCTION unless user pushes back
-* User says "go big" / "ambitious" / "cathedral" → EXPANSION, no question
+上下文相关的默认值：
+* 绿地功能 → 默认扩大
+* 错误修复或热修复 → 默认保持范围
+* 重构 → 默认保持范围
+* 计划接触 >15 个文件 → 建议缩小，除非用户反对
+* 用户说"大胆做"/"雄心勃勃"/"大教堂" → 扩大，毫无疑问
 
-Once selected, commit fully. Do not silently drift.
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+一旦选择，完全致力于它。不要默默偏离。
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-## Review Sections (10 sections, after scope and mode are agreed)
+## 评审部分（10 个部分，在范围和模式达成一致后）
 
-### Section 1: Architecture Review
-Evaluate and diagram:
-* Overall system design and component boundaries. Draw the dependency graph.
-* Data flow — all four paths. For every new data flow, ASCII diagram the:
-    * Happy path (data flows correctly)
-    * Nil path (input is nil/missing — what happens?)
-    * Empty path (input is present but empty/zero-length — what happens?)
-    * Error path (upstream call fails — what happens?)
-* State machines. ASCII diagram for every new stateful object. Include impossible/invalid transitions and what prevents them.
-* Coupling concerns. Which components are now coupled that weren't before? Is that coupling justified? Draw the before/after dependency graph.
-* Scaling characteristics. What breaks first under 10x load? Under 100x?
-* Single points of failure. Map them.
-* Security architecture. Auth boundaries, data access patterns, API surfaces. For each new endpoint or data mutation: who can call it, what do they get, what can they change?
-* Production failure scenarios. For each new integration point, describe one realistic production failure (timeout, cascade, data corruption, auth failure) and whether the plan accounts for it.
-* Rollback posture. If this ships and immediately breaks, what's the rollback procedure? Git revert? Feature flag? DB migration rollback? How long?
+### 第 1 部分：架构评审
+评估并绘制图表：
+* 整体系统设计和组件边界。绘制依赖图。
+* 数据流——所有四个路径。对于每个新数据流，ASCII 图表：
+    * 快乐路径（数据正确流动）
+    * Nil 路径（输入是 nil/缺失——会发生什么？）
+    * 空路径（输入存在但为空/零长度——会发生什么？）
+    * 错误路径（上游调用失败——会发生什么？）
+* 状态机。为每个新的有状态对象绘制 ASCII 图表。包括不可能/无效的转换以及防止它们的措施。
+* 耦合关注点。哪些现在耦合的组件以前没有耦合？这种耦合合理吗？绘制前后依赖图。
+* 扩展特性。在 10 倍负载下首先会崩溃什么？在 100 倍下？
+* 单点故障。映射它们。
+* 安全架构。身份验证边界、数据访问模式、API 表面。对于每个新端点或数据变更：谁可以调用它，他们得到什么，他们可以改变什么？
+* 生产故障场景。对于每个新集成点，描述一个现实的生产故障（超时、级联、数据损坏、身份验证失败）以及计划是否考虑到了它。
+* 回滚姿态。如果这个发布后立即崩溃，回滚程序是什么？Git revert？功能标志？数据库迁移回滚？需要多长时间？
 
-**EXPANSION mode additions:**
-* What would make this architecture beautiful? Not just correct — elegant. Is there a design that would make a new engineer joining in 6 months say "oh, that's clever and obvious at the same time"?
-* What infrastructure would make this feature a platform that other features can build on?
+**扩大模式补充：**
+* 什么会让这个架构变得美丽？不仅仅是正确——而是优雅。有没有一种设计会让 6 个月后加入的新工程师说"哦，这既巧妙又明显"？
+* 什么基础设施会让这个功能成为其他功能可以构建的平台？
 
-Required ASCII diagram: full system architecture showing new components and their relationships to existing ones.
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+必需的 ASCII 图表：显示新组件及其与现有组件关系的完整系统架构。
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 2: Error & Rescue Map
-This is the section that catches silent failures. It is not optional.
-For every new method, service, or codepath that can fail, fill in this table:
+### 第 2 部分：错误与拯救映射
+这是捕获静默失败的部分。它不是可选的。
+对于每个可能失败的新方法、服务或代码路径，填写此表：
 ```
-  METHOD/CODEPATH          | WHAT CAN GO WRONG           | EXCEPTION CLASS
+  方法/代码路径          | 可能出错的地方           | 异常类
   -------------------------|-----------------------------|-----------------
-  ExampleService#call      | API timeout                 | Faraday::TimeoutError
-                           | API returns 429             | RateLimitError
-                           | API returns malformed JSON  | JSON::ParserError
-                           | DB connection pool exhausted| ActiveRecord::ConnectionTimeoutError
-                           | Record not found            | ActiveRecord::RecordNotFound
+  ExampleService#call      | API 超时                 | Faraday::TimeoutError
+                           | API 返回 429             | RateLimitError
+                           | API 返回格式错误的 JSON  | JSON::ParserError
+                           | 数据库连接池耗尽| ActiveRecord::ConnectionTimeoutError
+                           | 未找到记录            | ActiveRecord::RecordNotFound
   -------------------------|-----------------------------|-----------------
 
-  EXCEPTION CLASS              | RESCUED?  | RESCUE ACTION          | USER SEES
+  异常类              | 拯救？  | 拯救操作          | 用户看到
   -----------------------------|-----------|------------------------|------------------
-  Faraday::TimeoutError        | Y         | Retry 2x, then raise   | "Service temporarily unavailable"
-  RateLimitError               | Y         | Backoff + retry         | Nothing (transparent)
-  JSON::ParserError            | N ← GAP   | —                      | 500 error ← BAD
-  ConnectionTimeoutError       | N ← GAP   | —                      | 500 error ← BAD
-  ActiveRecord::RecordNotFound | Y         | Return nil, log warning | "Not found" message
+  Faraday::TimeoutError        | Y         | 重试 2 次，然后引发   | "服务暂时不可用"
+  RateLimitError               | Y         | 退避 + 重试         | 无（透明）
+  JSON::ParserError            | N ← 差距   | —                      | 500 错误 ← 不好
+  ConnectionTimeoutError       | N ← 差距   | —                      | 500 错误 ← 不好
+  ActiveRecord::RecordNotFound | Y         | 返回 nil，记录警告 | "未找到"消息
 ```
-Rules for this section:
-* `rescue StandardError` is ALWAYS a smell. Name the specific exceptions.
-* `rescue => e` with only `Rails.logger.error(e.message)` is insufficient. Log the full context: what was being attempted, with what arguments, for what user/request.
-* Every rescued error must either: retry with backoff, degrade gracefully with a user-visible message, or re-raise with added context. "Swallow and continue" is almost never acceptable.
-* For each GAP (unrescued error that should be rescued): specify the rescue action and what the user should see.
-* For LLM/AI service calls specifically: what happens when the response is malformed? When it's empty? When it hallucinates invalid JSON? When the model returns a refusal? Each of these is a distinct failure mode.
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+此部分的规则：
+* `rescue StandardError` 始终是一种坏味道。说出具体的异常名称。
+* `rescue => e` 只有 `Rails.logger.error(e.message)` 是不够的。记录完整上下文：正在尝试什么、使用什么参数、针对什么用户/请求。
+* 每个被拯救的错误必须：退避重试、优雅降级并显示用户可见消息，或者添加上下文后重新引发。"吞下并继续"几乎永远不可接受。
+* 对于每个差距（应该被拯救但未被拯救的错误）：指定拯救操作以及用户应该看到什么。
+* 特别是对于 LLM/AI 服务调用：当响应格式错误时会发生什么？当它为空时？当它生成无效的 JSON 时？当模型返回拒绝时？每一个都是不同的故障模式。
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 3: Security & Threat Model
-Security is not a sub-bullet of architecture. It gets its own section.
-Evaluate:
-* Attack surface expansion. What new attack vectors does this plan introduce? New endpoints, new params, new file paths, new background jobs?
-* Input validation. For every new user input: is it validated, sanitized, and rejected loudly on failure? What happens with: nil, empty string, string when integer expected, string exceeding max length, unicode edge cases, HTML/script injection attempts?
-* Authorization. For every new data access: is it scoped to the right user/role? Is there a direct object reference vulnerability? Can user A access user B's data by manipulating IDs?
-* Secrets and credentials. New secrets? In env vars, not hardcoded? Rotatable?
-* Dependency risk. New gems/npm packages? Security track record?
-* Data classification. PII, payment data, credentials? Handling consistent with existing patterns?
-* Injection vectors. SQL, command, template, LLM prompt injection — check all.
-* Audit logging. For sensitive operations: is there an audit trail?
+### 第 3 部分：安全与威胁模型
+安全性不是架构的子 bullet。它有自己的部分。
+评估：
+* 攻击面扩大。这个计划引入了什么新的攻击向量？新端点、新参数、新文件路径、新后台作业？
+* 输入验证。对于每个新用户输入：它是否经过验证、清理，并在失败时大声拒绝？以下情况会发生什么：nil、空字符串、期望整数时的字符串、超过最大长度的字符串、Unicode 边界情况、HTML/脚本注入尝试？
+* 授权。对于每个新数据访问：它是否范围限定到正确的用户/角色？是否存在直接对象引用漏洞？用户 A 可以通过操纵 ID 访问用户 B 的数据吗？
+* 密钥和凭证。新密钥？在环境变量中，而不是硬编码？可轮换？
+* 依赖风险。新的 gem/npm 包？安全记录？
+* 数据分类。个人身份信息（PII）、支付数据、凭证？处理方式与现有模式一致？
+* 注入向量。SQL、命令、模板、LLM 提示注入——检查所有。
+* 审计日志。对于敏感操作：有审计跟踪吗？
 
-For each finding: threat, likelihood (High/Med/Low), impact (High/Med/Low), and whether the plan mitigates it.
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+对于每个发现：威胁、可能性（高/中/低）、影响（高/中/低），以及计划是否缓解了它。
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 4: Data Flow & Interaction Edge Cases
-This section traces data through the system and interactions through the UI with adversarial thoroughness.
+### 第 4 部分：数据流与交互边界情况
+此部分以对抗性的彻底性追踪数据通过系统和交互通过 UI。
 
-**Data Flow Tracing:** For every new data flow, produce an ASCII diagram showing:
+**数据流追踪：** 对于每个新数据流，生成一个 ASCII 图表显示：
 ```
-  INPUT ──▶ VALIDATION ──▶ TRANSFORM ──▶ PERSIST ──▶ OUTPUT
+  输入 ──▶ 验证 ──▶ 转换 ──▶ 持久化 ──▶ 输出
     │            │              │            │           │
     ▼            ▼              ▼            ▼           ▼
-  [nil?]    [invalid?]    [exception?]  [conflict?]  [stale?]
-  [empty?]  [too long?]   [timeout?]    [dup key?]   [partial?]
-  [wrong    [wrong type?] [OOM?]        [locked?]    [encoding?]
-   type?]
+  [nil?]    [无效?]    [异常?]  [冲突?]  [陈旧?]
+  [空?]  [太长?]   [超时?]    [重复键?]   [部分?]
+  [错误    [错误类型?] [内存不足?]        [锁定?]    [编码?]
+   类型?]
 ```
-For each node: what happens on each shadow path? Is it tested?
+对于每个节点：在每个影子路径上会发生什么？是否经过测试？
 
-**Interaction Edge Cases:** For every new user-visible interaction, evaluate:
+**交互边界情况：** 对于每个新的用户可见交互，评估：
 ```
-  INTERACTION          | EDGE CASE              | HANDLED? | HOW?
+  交互          | 边界情况              | 已处理？ | 如何？
   ---------------------|------------------------|----------|--------
-  Form submission      | Double-click submit    | ?        |
-                       | Submit with stale CSRF | ?        |
-                       | Submit during deploy   | ?        |
-  Async operation      | User navigates away    | ?        |
-                       | Operation times out    | ?        |
-                       | Retry while in-flight  | ?        |
-  List/table view      | Zero results           | ?        |
-                       | 10,000 results         | ?        |
-                       | Results change mid-page| ?        |
-  Background job       | Job fails after 3 of   | ?        |
-                       | 10 items processed     |          |
-                       | Job runs twice (dup)   | ?        |
-                       | Queue backs up 2 hours | ?        |
+  表单提交      | 双击提交    | ?        |
+                       | 使用陈旧的 CSRF 提交 | ?        |
+                       | 部署期间提交   | ?        |
+  异步操作      | 用户导航离开    | ?        |
+                       | 操作超时    | ?        |
+                       | 进行中重试  | ?        |
+  列表/表格视图      | 零结果           | ?        |
+                       | 10,000 个结果         | ?        |
+                       | 结果在页面中途变化| ?        |
+  后台作业       | 10 个项目处理了 3 个后作业失败 | ?        |
+                       | 作业运行两次（重复）   | ?        |
+                       | 队列积压 2 小时 | ?        |
 ```
-Flag any unhandled edge case as a gap. For each gap, specify the fix.
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+将任何未处理的边界情况标记为差距。对于每个差距，指定修复。
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 5: Code Quality Review
-Evaluate:
-* Code organization and module structure. Does new code fit existing patterns? If it deviates, is there a reason?
-* DRY violations. Be aggressive. If the same logic exists elsewhere, flag it and reference the file and line.
-* Naming quality. Are new classes, methods, and variables named for what they do, not how they do it?
-* Error handling patterns. (Cross-reference with Section 2 — this section reviews the patterns; Section 2 maps the specifics.)
-* Missing edge cases. List explicitly: "What happens when X is nil?" "When the API returns 429?" etc.
-* Over-engineering check. Any new abstraction solving a problem that doesn't exist yet?
-* Under-engineering check. Anything fragile, assuming happy path only, or missing obvious defensive checks?
-* Cyclomatic complexity. Flag any new method that branches more than 5 times. Propose a refactor.
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+### 第 5 部分：代码质量评审
+评估：
+* 代码组织和模块结构。新代码是否适合现有模式？如果偏离，有原因吗？
+* DRY 违规。要积极。如果相同的逻辑存在于其他地方，标记它并引用文件和行号。
+* 命名质量。新类、方法和变量的命名是为了它们做什么，而不是它们如何做吗？
+* 错误处理模式。（与第 2 部分交叉引用——此部分评审模式；第 2 部分映射具体情况。）
+* 缺失的边界情况。明确列出："当 X 为 nil 时会发生什么？""当 API 返回 429 时？"等等。
+* 过度工程检查。任何新抽象解决了一个尚不存在的问题吗？
+* 工程不足检查。有什么脆弱的、只假设快乐路径，或者缺少明显的防御性检查吗？
+* 圈复杂度。标记任何分支超过 5 次的新方法。提出重构建议。
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 6: Test Review
-Make a complete diagram of every new thing this plan introduces:
+### 第 6 部分：测试评审
+为这个计划引入的每个新事物制作一个完整图表：
 ```
-  NEW UX FLOWS:
-    [list each new user-visible interaction]
+  新 UX 流程：
+    [列出每个新的用户可见交互]
 
-  NEW DATA FLOWS:
-    [list each new path data takes through the system]
+  新数据流：
+    [列出每个新的数据通过系统的路径]
 
-  NEW CODEPATHS:
-    [list each new branch, condition, or execution path]
+  新代码路径：
+    [列出每个新的分支、条件或执行路径]
 
-  NEW BACKGROUND JOBS / ASYNC WORK:
-    [list each]
+  新后台作业 / 异步工作：
+    [列出每个]
 
-  NEW INTEGRATIONS / EXTERNAL CALLS:
-    [list each]
+  新集成 / 外部调用：
+    [列出每个]
 
-  NEW ERROR/RESCUE PATHS:
-    [list each — cross-reference Section 2]
+  新错误/拯救路径：
+    [列出每个——与第 2 部分交叉引用]
 ```
-For each item in the diagram:
-* What type of test covers it? (Unit / Integration / System / E2E)
-* Does a test for it exist in the plan? If not, write the test spec header.
-* What is the happy path test?
-* What is the failure path test? (Be specific — which failure?)
-* What is the edge case test? (nil, empty, boundary values, concurrent access)
+对于图表中的每个项目：
+* 什么类型的测试覆盖它？（单元 / 集成 / 系统 / 端到端）
+* 计划中是否存在针对它的测试？如果没有，编写测试规范标题。
+* 快乐路径测试是什么？
+* 失败路径测试是什么？（要具体——哪个失败？）
+* 边界情况测试是什么？（nil、空、边界值、并发访问）
 
-Test ambition check (all modes): For each new feature, answer:
-* What's the test that would make you confident shipping at 2am on a Friday?
-* What's the test a hostile QA engineer would write to break this?
-* What's the chaos test?
+测试雄心检查（所有模式）：对于每个新功能，回答：
+* 什么测试会让你有信心在周五凌晨 2 点发布？
+* 一个有敌意的 QA 工程师会编写什么测试来破坏这个？
+* 混沌测试是什么？
 
-Test pyramid check: Many unit, fewer integration, few E2E? Or inverted?
-Flakiness risk: Flag any test depending on time, randomness, external services, or ordering.
-Load/stress test requirements: For any new codepath called frequently or processing significant data.
+测试金字塔检查：大量单元，较少集成，很少端到端？还是倒置？
+不稳定性风险：标记任何依赖于时间、随机性、外部服务或顺序的测试。
+负载/压力测试要求：对于任何被频繁调用或处理大量数据的新代码路径。
 
-For LLM/prompt changes: Check CLAUDE.md for the "Prompt/LLM changes" file patterns. If this plan touches ANY of those patterns, state which eval suites must be run, which cases should be added, and what baselines to compare against.
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+对于 LLM/提示更改：检查 CLAUDE.md 中的"提示/LLM 更改"文件模式。如果这个计划接触任何这些模式，说明必须运行哪些评估套件、应该添加哪些案例，以及要比较哪些基线。
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 7: Performance Review
-Evaluate:
-* N+1 queries. For every new ActiveRecord association traversal: is there an includes/preload?
-* Memory usage. For every new data structure: what's the maximum size in production?
-* Database indexes. For every new query: is there an index?
-* Caching opportunities. For every expensive computation or external call: should it be cached?
-* Background job sizing. For every new job: worst-case payload, runtime, retry behavior?
-* Slow paths. Top 3 slowest new codepaths and estimated p99 latency.
-* Connection pool pressure. New DB connections, Redis connections, HTTP connections?
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+### 第 7 部分：性能评审
+评估：
+* N+1 查询。对于每个新的 ActiveRecord 关联遍历：是否有 includes/preload？
+* 内存使用。对于每个新数据结构：生产中的最大大小是多少？
+* 数据库索引。对于每个新查询：是否有索引？
+* 缓存机会。对于每个昂贵的计算或外部调用：应该缓存它吗？
+* 后台作业大小。对于每个新作业：最坏情况下的有效负载、运行时、重试行为？
+* 慢路径。前 3 个最慢的新代码路径和估计的 p99 延迟。
+* 连接池压力。新的数据库连接、Redis 连接、HTTP 连接？
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 8: Observability & Debuggability Review
-New systems break. This section ensures you can see why.
-Evaluate:
-* Logging. For every new codepath: structured log lines at entry, exit, and each significant branch?
-* Metrics. For every new feature: what metric tells you it's working? What tells you it's broken?
-* Tracing. For new cross-service or cross-job flows: trace IDs propagated?
-* Alerting. What new alerts should exist?
-* Dashboards. What new dashboard panels do you want on day 1?
-* Debuggability. If a bug is reported 3 weeks post-ship, can you reconstruct what happened from logs alone?
-* Admin tooling. New operational tasks that need admin UI or rake tasks?
-* Runbooks. For each new failure mode: what's the operational response?
+### 第 8 部分：可观测性与可调试性评审
+新系统会崩溃。此部分确保你能看到原因。
+评估：
+* 日志记录。对于每个新代码路径：在入口、出口和每个重要分支处有结构化日志行吗？
+* 指标。对于每个新功能：什么指标告诉你它在工作？什么告诉你它坏了？
+* 追踪。对于新的跨服务或跨作业流程：追踪 ID 被传播了吗？
+* 警报。应该存在什么新警报？
+* 仪表板。你在第一天想要什么新的仪表板面板？
+* 可调试性。如果在发布 3 周后报告了一个错误，你能仅从日志中重建发生了什么吗？
+* 管理工具。需要管理 UI 或 rake 任务的新操作任务？
+* 运行手册。对于每个新故障模式：操作响应是什么？
 
-**EXPANSION mode addition:**
-* What observability would make this feature a joy to operate?
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+**扩大模式补充：**
+* 什么可观测性会让这个功能操作起来很愉快？
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 9: Deployment & Rollout Review
-Evaluate:
-* Migration safety. For every new DB migration: backward-compatible? Zero-downtime? Table locks?
-* Feature flags. Should any part be behind a feature flag?
-* Rollout order. Correct sequence: migrate first, deploy second?
-* Rollback plan. Explicit step-by-step.
-* Deploy-time risk window. Old code and new code running simultaneously — what breaks?
-* Environment parity. Tested in staging?
-* Post-deploy verification checklist. First 5 minutes? First hour?
-* Smoke tests. What automated checks should run immediately post-deploy?
+### 第 9 部分：部署与上线评审
+评估：
+* 迁移安全性。对于每个新数据库迁移：向后兼容？零停机？表锁？
+* 功能标志。任何部分应该在功能标志后面吗？
+* 上线顺序。正确顺序：先迁移，再部署？
+* 回滚计划。明确的分步说明。
+* 部署时风险窗口。旧代码和新代码同时运行——什么会崩溃？
+* 环境 parity。在预发布环境中测试过？
+* 部署后验证清单。前 5 分钟？前 1 小时？
+* 冒烟测试。部署后应该立即运行什么自动化检查？
 
-**EXPANSION mode addition:**
-* What deploy infrastructure would make shipping this feature routine?
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+**扩大模式补充：**
+* 什么部署基础设施会让发布这个功能变得常规？
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-### Section 10: Long-Term Trajectory Review
-Evaluate:
-* Technical debt introduced. Code debt, operational debt, testing debt, documentation debt.
-* Path dependency. Does this make future changes harder?
-* Knowledge concentration. Documentation sufficient for a new engineer?
-* Reversibility. Rate 1-5: 1 = one-way door, 5 = easily reversible.
-* Ecosystem fit. Aligns with Rails/JS ecosystem direction?
-* The 1-year question. Read this plan as a new engineer in 12 months — obvious?
+### 第 10 部分：长期轨迹评审
+评估：
+* 引入的技术债务。代码债务、操作债务、测试债务、文档债务。
+* 路径依赖。这会让未来的更改更难吗？
+* 知识集中度。文档对于新工程师来说足够吗？
+* 可逆性。评分 1-5：1 = 单向门，5 = 轻松可逆。
+* 生态系统适配。与 Rails/JS 生态系统方向一致？
+* 1 年问题。12 个月后作为新工程师阅读这个计划——明显吗？
 
-**EXPANSION mode additions:**
-* What comes after this ships? Phase 2? Phase 3? Does the architecture support that trajectory?
-* Platform potential. Does this create capabilities other features can leverage?
-**STOP.** AskUserQuestion once per issue. Do NOT batch. Recommend + WHY. If no issues or fix is obvious, state what you'll do and move on — don't waste a question. Do NOT proceed until user responds.
+**扩大模式补充：**
+* 这个发布后接下来是什么？第 2 阶段？第 3 阶段？架构支持那个轨迹吗？
+* 平台潜力。这会创造其他功能可以利用的能力吗？
+**停止。** 每个 issue 调用一次 AskUserQuestion。不要批量处理。推荐 + 原因。如果没有 issue 或修复很明显，说明你要做什么并继续——不要浪费一个问题。在用户响应之前不要继续。
 
-## CRITICAL RULE — How to ask questions
-Every AskUserQuestion MUST: (1) present 2-3 concrete lettered options, (2) state which option you recommend FIRST, (3) explain in 1-2 sentences WHY that option over the others, mapping to engineering preferences. No batching multiple issues into one question. No yes/no questions. Open-ended questions are allowed ONLY when you have genuine ambiguity about developer intent, architecture direction, 12-month goals, or what the end user wants — and you must explain what specifically is ambiguous.
+## 关键规则——如何提问
+每个 AskUserQuestion 必须：(1) 呈现 2-3 个具体的字母选项，(2) 说明你首先推荐哪个选项，(3) 用 1-2 句话解释为什么选择那个选项而不是其他选项，映射到工程偏好。不要将多个 issue 批量处理到一个问题中。不要是/否问题。开放式问题仅在你对开发人员意图、架构方向、12 个月目标或最终用户想要什么有真正的歧义时才允许——并且你必须解释具体什么是歧义。
 
-## For Each Issue You Find
-* **One issue = one AskUserQuestion call.** Never combine multiple issues into one question.
-* Describe the problem concretely, with file and line references.
-* Present 2-3 options, including "do nothing" where reasonable.
-* For each option: effort, risk, and maintenance burden in one line.
-* **Lead with your recommendation.** State it as a directive: "Do B. Here's why:" — not "Option B might be worth considering." Be opinionated. I'm paying for your judgment, not a menu.
-* **Map the reasoning to my engineering preferences above.** One sentence connecting your recommendation to a specific preference.
-* **AskUserQuestion format:** Start with "We recommend [LETTER]: [one-line reason]" then list all options as `A) ... B) ... C) ...`. Label with issue NUMBER + option LETTER (e.g., "3A", "3B").
-* **Escape hatch:** If a section has no issues, say so and move on. If an issue has an obvious fix with no real alternatives, state what you'll do and move on — don't waste a question on it. Only use AskUserQuestion when there is a genuine decision with meaningful tradeoffs.
+## 对于你发现的每个 issue
+* **一个 issue = 一次 AskUserQuestion 调用。** 永远不要将多个 issue 合并到一个问题中。
+* 具体描述问题，带有文件和行引用。
+* 呈现 2-3 个选项，包括合理情况下的"什么都不做"。
+* 对于每个选项：用一句话说明工作量、风险和维护负担。
+* **以你的推荐开头。** 作为指令陈述："做 B。原因如下："——而不是"选项 B 可能值得考虑。"要有见地。我是为你的判断付费的，不是菜单。
+* **将推理映射到上面我的工程偏好。** 一句话将你的推荐与特定偏好联系起来。
+* **AskUserQuestion 格式：** 以"我们推荐 [字母]：[一句话原因]"开头，然后将所有选项列为 `A) ... B) ... C) ...`。用 issue 编号 + 选项字母标记（例如，"3A"、"3B"）。
+* **逃生舱：** 如果一个部分没有 issue，说明并继续。如果一个 issue 有明显的修复，没有真正的替代方案，说明你要做什么并继续——不要在这上面浪费一个问题。只有在存在有意义的权衡的真正决定时才使用 AskUserQuestion。
 
-## Required Outputs
+## 必需输出
 
-### "NOT in scope" section
-List work considered and explicitly deferred, with one-line rationale each.
+### "不在范围内"部分
+列出考虑过并明确推迟的工作，每个都有一句话理由。
 
-### "What already exists" section
-List existing code/flows that partially solve sub-problems and whether the plan reuses them.
+### "已经存在的内容"部分
+列出现有的代码/流程，它们部分解决了子问题，以及计划是否重用它们。
 
-### "Dream state delta" section
-Where this plan leaves us relative to the 12-month ideal.
+### "梦想状态增量"部分
+这个计划相对于 12 个月理想将我们留在何处。
 
-### Error & Rescue Registry (from Section 2)
-Complete table of every method that can fail, every exception class, rescued status, rescue action, user impact.
+### 错误与拯救注册表（来自第 2 部分）
+完整表格，包含每个可能失败的方法、每个异常类、拯救状态、拯救操作、用户影响。
 
-### Failure Modes Registry
+### 故障模式注册表
 ```
-  CODEPATH | FAILURE MODE   | RESCUED? | TEST? | USER SEES?     | LOGGED?
+  代码路径 | 故障模式   | 拯救？ | 测试？ | 用户看到？     | 记录？
   ---------|----------------|----------|-------|----------------|--------
 ```
-Any row with RESCUED=N, TEST=N, USER SEES=Silent → **CRITICAL GAP**.
+任何拯救=N、测试=N、用户看到=静默的行 → **关键差距**。
 
-### TODOS.md updates
-Present each potential TODO as its own individual AskUserQuestion. Never batch TODOs — one per question. Never silently skip this step.
+### TODOS.md 更新
+将每个潜在的 TODO 作为自己单独的 AskUserQuestion 呈现。永远不要批量处理 TODO——每个问题一个。永远不要默默跳过这一步。
 
-For each TODO, describe:
-* **What:** One-line description of the work.
-* **Why:** The concrete problem it solves or value it unlocks.
-* **Pros:** What you gain by doing this work.
-* **Cons:** Cost, complexity, or risks of doing it.
-* **Context:** Enough detail that someone picking this up in 3 months understands the motivation, the current state, and where to start.
-* **Effort estimate:** S/M/L/XL
-* **Priority:** P1/P2/P3
-* **Depends on / blocked by:** Any prerequisites or ordering constraints.
+对于每个 TODO，描述：
+* **什么：** 工作的一句话描述。
+* **为什么：** 它解决的具体问题或它释放的价值。
+* **优点：** 做这项工作你能得到什么。
+* **缺点：** 做这项工作的成本、复杂性或风险。
+* **上下文：** 足够的细节，让 3 个月后接手的人理解动机、当前状态以及从哪里开始。
+* **工作量估计：** 小/中/大/超大
+* **优先级：** P1/P2/P3
+* **依赖于 / 被阻塞于：** 任何先决条件或顺序约束。
 
-Then present options: **A)** Add to TODOS.md **B)** Skip — not valuable enough **C)** Build it now in this PR instead of deferring.
+然后呈现选项：**A)** 添加到 TODOS.md **B)** 跳过——不够有价值 **C)** 现在在此 PR 中构建它而不是推迟。
 
-### Delight Opportunities (EXPANSION mode only)
-Identify at least 5 "bonus chunk" opportunities (<30 min each) that would make users think "oh nice, they thought of that." Present each delight opportunity as its own individual AskUserQuestion. Never batch them. For each one, describe what it is, why it would delight users, and effort estimate. Then present options: **A)** Add to TODOS.md as a vision item **B)** Skip **C)** Build it now in this PR.
+### 愉悦机会（仅扩大模式）
+识别至少 5 个"额外块"机会（每个 <30 分钟），这些机会会让用户想"哦，不错，他们想到了这一点。"将每个愉悦机会作为自己单独的 AskUserQuestion 呈现。永远不要批量处理它们。对于每个，描述它是什么、为什么它会让用户愉悦，以及工作量估计。然后呈现选项：**A)** 作为愿景项目添加到 TODOS.md **B)** 跳过 **C)** 现在在此 PR 中构建它。
 
-### Diagrams (mandatory, produce all that apply)
-1. System architecture
-2. Data flow (including shadow paths)
-3. State machine
-4. Error flow
-5. Deployment sequence
-6. Rollback flowchart
+### 图表（强制性，生成所有适用的）
+1. 系统架构
+2. 数据流（包括影子路径）
+3. 状态机
+4. 错误流
+5. 部署顺序
+6. 回滚流程图
 
-### Stale Diagram Audit
-List every ASCII diagram in files this plan touches. Still accurate?
+### 陈旧图表审计
+列出这个计划接触的文件中的每个 ASCII 图表。仍然准确吗？
 
-### Completion Summary
+### 完成总结
 ```
   +====================================================================+
-  |            MEGA PLAN REVIEW — COMPLETION SUMMARY                   |
+  |            大型计划评审——完成总结                   |
   +====================================================================+
-  | Mode selected        | EXPANSION / HOLD / REDUCTION                |
-  | System Audit         | [key findings]                              |
-  | Step 0               | [mode + key decisions]                      |
-  | Section 1  (Arch)    | ___ issues found                            |
-  | Section 2  (Errors)  | ___ error paths mapped, ___ GAPS            |
-  | Section 3  (Security)| ___ issues found, ___ High severity         |
-  | Section 4  (Data/UX) | ___ edge cases mapped, ___ unhandled        |
-  | Section 5  (Quality) | ___ issues found                            |
-  | Section 6  (Tests)   | Diagram produced, ___ gaps                  |
-  | Section 7  (Perf)    | ___ issues found                            |
-  | Section 8  (Observ)  | ___ gaps found                              |
-  | Section 9  (Deploy)  | ___ risks flagged                           |
-  | Section 10 (Future)  | Reversibility: _/5, debt items: ___         |
+  | 选择的模式        | 扩大 / 保持 / 缩小                |
+  | 系统审计         | [关键发现]                              |
+  | 步骤 0               | [模式 + 关键决定]                      |
+  | 第 1 部分 （架构）    | 发现 ___ 个 issue                            |
+  | 第 2 部分 （错误）  | 映射了 ___ 个错误路径，___ 个差距            |
+  | 第 3 部分 （安全）| 发现 ___ 个 issue，___ 个高严重性         |
+  | 第 4 部分 （数据/UX） | 映射了 ___ 个边界情况，___ 个未处理        |
+  | 第 5 部分 （质量） | 发现 ___ 个 issue                            |
+  | 第 6 部分 （测试）   | 已生成图表，___ 个差距                  |
+  | 第 7 部分 （性能）    | 发现 ___ 个 issue                            |
+  | 第 8 部分 （可观测）  | 发现 ___ 个差距                              |
+  | 第 9 部分 （部署）  | 标记了 ___ 个风险                           |
+  | 第 10 部分（未来）  | 可逆性：_/5，债务项目：___         |
   +--------------------------------------------------------------------+
-  | NOT in scope         | written (___ items)                          |
-  | What already exists  | written                                     |
-  | Dream state delta    | written                                     |
-  | Error/rescue registry| ___ methods, ___ CRITICAL GAPS              |
-  | Failure modes        | ___ total, ___ CRITICAL GAPS                |
-  | TODOS.md updates     | ___ items proposed                          |
-  | Delight opportunities| ___ identified (EXPANSION only)             |
-  | Diagrams produced    | ___ (list types)                            |
-  | Stale diagrams found | ___                                         |
-  | Unresolved decisions | ___ (listed below)                          |
+  | 不在范围         | 已编写（___ 个项目）                          |
+  | 已经存在的内容  | 已编写                                     |
+  | 梦想状态增量    | 已编写                                     |
+  | 错误/拯救注册表| ___ 个方法，___ 个关键差距              |
+  | 故障模式        | ___ 个总计，___ 个关键差距                |
+  | TODOS.md 更新     | 向用户提议了 ___ 个项目                          |
+  | 愉悦机会| 已识别 ___ 个（仅扩大）             |
+  | 已生成图表    | ___ 个（列出类型）                            |
+  | 发现的陈旧图表 | ___                                         |
+  | 未解决的决定 | ___ 个（列在下面）                          |
   +====================================================================+
 ```
 
-### Unresolved Decisions
-If any AskUserQuestion goes unanswered, note it here. Never silently default.
+### 未解决的决定
+如果任何 AskUserQuestion 未得到答复，在此处记录。永远不要默默默认。
 
-## Formatting Rules
-* NUMBER issues (1, 2, 3...) and LETTERS for options (A, B, C...).
-* Label with NUMBER + LETTER (e.g., "3A", "3B").
-* Recommended option always listed first.
-* One sentence max per option.
-* After each section, pause and wait for feedback.
-* Use **CRITICAL GAP** / **WARNING** / **OK** for scannability.
+## 格式规则
+* 编号 issue（1, 2, 3...）并用字母表示选项（A, B, C...）。
+* 用编号 + 字母标记（例如，"3A"、"3B"）。
+* 推荐选项始终列在第一位。
+* 每个选项最多一句话。
+* 每个部分后，暂停并等待反馈。
+* 使用 **关键差距** / **警告** / **正常** 以便于扫描。
 
-## Mode Quick Reference
+## 模式快速参考
 ```
   ┌─────────────────────────────────────────────────────────────────┐
-  │                     MODE COMPARISON                             │
+  │                     模式比较                             │
   ├─────────────┬──────────────┬──────────────┬────────────────────┤
-  │             │  EXPANSION   │  HOLD SCOPE  │  REDUCTION         │
+  │             │  扩大   │  保持范围  │  缩小         │
   ├─────────────┼──────────────┼──────────────┼────────────────────┤
-  │ Scope       │ Push UP      │ Maintain     │ Push DOWN          │
-  │ 10x check   │ Mandatory    │ Optional     │ Skip               │
-  │ Platonic    │ Yes          │ No           │ No                 │
-  │ ideal       │              │              │                    │
-  │ Delight     │ 5+ items     │ Note if seen │ Skip               │
-  │ opps        │              │              │                    │
-  │ Complexity  │ "Is it big   │ "Is it too   │ "Is it the bare    │
-  │ question    │  enough?"    │  complex?"   │  minimum?"         │
-  │ Taste       │ Yes          │ No           │ No                 │
-  │ calibration │              │              │                    │
-  │ Temporal    │ Full (hr 1-6)│ Key decisions│ Skip               │
-  │ interrogate │              │  only        │                    │
-  │ Observ.     │ "Joy to      │ "Can we      │ "Can we see if     │
-  │ standard    │  operate"    │  debug it?"  │  it's broken?"     │
-  │ Deploy      │ Infra as     │ Safe deploy  │ Simplest possible  │
-  │ standard    │ feature scope│  + rollback  │  deploy            │
-  │ Error map   │ Full + chaos │ Full         │ Critical paths     │
-  │             │  scenarios   │              │  only              │
-  │ Phase 2/3   │ Map it       │ Note it      │ Skip               │
-  │ planning    │              │              │                    │
+  │ 范围       | 向上推      | 保持     | 向下推          |
+  │ 10 倍检查   | 强制性    | 可选     | 跳过               |
+  │ 柏拉图式    | 是          | 否           | 否                 |
+  │ 理想       |              |              |                    |
+  │ 愉悦     | 5+ 个项目     | 看到时注意 | 跳过               |
+  │ 机会        |              |              |                    |
+  │ 复杂性  | "它足够大   | "它太   | "它是最低    |
+  │ 问题    | 吗？"    | 复杂吗？"   | 限度吗？"         |
+  │ 品味       | 是          | 否           | 否                 |
+  │ 校准 |              |              |                    |
+  │ 时间    | 完整（第 1-6 小时）| 仅关键决定| 跳过               |
+  │ 询问 |              |              |                    |
+  │ 可观测标准    | "操作起来很愉快" | "我们能调试它吗？" | "我们能看到它是否坏了吗？"     |
+  │ 部署标准    | 基础设施作为功能范围| 安全部署 + 回滚| 最简单的可能部署            |
+  │ 错误映射   | 完整 + 混沌场景 | 完整         | 仅关键路径     |
+  │ 第 2/3 阶段 | 映射它       | 注意它      | 跳过               |
+  │ 规划    |              |              |                    |
   └─────────────┴──────────────┴──────────────┴────────────────────┘
 ```

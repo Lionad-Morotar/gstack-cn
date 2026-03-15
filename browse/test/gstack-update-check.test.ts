@@ -1,9 +1,9 @@
 /**
- * Tests for bin/gstack-update-check bash script.
+ * bin/gstack-update-check bash 脚本的测试。
  *
- * Uses Bun.spawnSync to invoke the script with temp dirs and
- * GSTACK_DIR / GSTACK_STATE_DIR / GSTACK_REMOTE_URL env overrides
- * for full isolation.
+ * 使用 Bun.spawnSync 调用脚本，使用临时目录和
+ * GSTACK_DIR / GSTACK_STATE_DIR / GSTACK_REMOTE_URL 环境变量覆盖
+ * 以实现完全隔离。
  */
 
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
@@ -46,14 +46,14 @@ afterEach(() => {
 });
 
 describe('gstack-update-check', () => {
-  // ─── Path A: No VERSION file ────────────────────────────────
+  // ─── 路径 A：无 VERSION 文件 ─────────────────────────────
   test('exits 0 with no output when VERSION file is missing', () => {
     const { exitCode, stdout } = run();
     expect(exitCode).toBe(0);
     expect(stdout).toBe('');
   });
 
-  // ─── Path B: Empty VERSION file ─────────────────────────────
+  // ─── 路径 B：空 VERSION 文件 ─────────────────────────────
   test('exits 0 with no output when VERSION file is empty', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '');
     const { exitCode, stdout } = run();
@@ -61,7 +61,7 @@ describe('gstack-update-check', () => {
     expect(stdout).toBe('');
   });
 
-  // ─── Path C: Just-upgraded marker ───────────────────────────
+  // ─── 路径 C：刚升级标记 ─────────────────────────────
   test('outputs JUST_UPGRADED and deletes marker', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.4.0\n');
     writeFileSync(join(stateDir, 'just-upgraded-from'), '0.3.3\n');
@@ -69,14 +69,14 @@ describe('gstack-update-check', () => {
     const { exitCode, stdout } = run();
     expect(exitCode).toBe(0);
     expect(stdout).toBe('JUST_UPGRADED 0.3.3 0.4.0');
-    // Marker should be deleted
+    // 标记应被删除
     expect(existsSync(join(stateDir, 'just-upgraded-from'))).toBe(false);
-    // Cache should be written
+    // 缓存应被写入
     const cache = readFileSync(join(stateDir, 'last-update-check'), 'utf-8');
     expect(cache).toContain('UP_TO_DATE');
   });
 
-  // ─── Path D1: Fresh cache, UP_TO_DATE ───────────────────────
+  // ─── 路径 D1：新缓存，UP_TO_DATE ─────────────────────────
   test('exits silently when cache says UP_TO_DATE and is fresh', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');
     writeFileSync(join(stateDir, 'last-update-check'), 'UP_TO_DATE 0.3.3');
@@ -86,7 +86,7 @@ describe('gstack-update-check', () => {
     expect(stdout).toBe('');
   });
 
-  // ─── Path D2: Fresh cache, UPGRADE_AVAILABLE ────────────────
+  // ─── 路径 D2：新缓存，UPGRADE_AVAILABLE ─────────────────
   test('echoes cached UPGRADE_AVAILABLE when cache is fresh', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');
     writeFileSync(join(stateDir, 'last-update-check'), 'UPGRADE_AVAILABLE 0.3.3 0.4.0');
@@ -96,22 +96,22 @@ describe('gstack-update-check', () => {
     expect(stdout).toBe('UPGRADE_AVAILABLE 0.3.3 0.4.0');
   });
 
-  // ─── Path D3: Fresh cache, but local version changed ────────
+  // ─── 路径 D3：新缓存，但本地版本已更改 ─────────────────
   test('re-checks when local version does not match cached old version', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.4.0\n');
-    // Cache says 0.3.3 → 0.4.0 but we're already on 0.4.0
+    // 缓存显示 0.3.3 → 0.4.0，但我们已经在 0.4.0 上了
     writeFileSync(join(stateDir, 'last-update-check'), 'UPGRADE_AVAILABLE 0.3.3 0.4.0');
-    // Remote also says 0.4.0 — should be up to date
+    // 远程也显示 0.4.0 — 应该是最新的
     writeFileSync(join(gstackDir, 'REMOTE_VERSION'), '0.4.0\n');
 
     const { exitCode, stdout } = run();
     expect(exitCode).toBe(0);
-    expect(stdout).toBe(''); // Up to date after re-check
+    expect(stdout).toBe(''); // 重新检查后最新
     const cache = readFileSync(join(stateDir, 'last-update-check'), 'utf-8');
     expect(cache).toContain('UP_TO_DATE');
   });
 
-  // ─── Path E: Versions match (remote fetch) ─────────────────
+  // ─── 路径 E：版本匹配（远程获取）────────────────────
   test('writes UP_TO_DATE cache when versions match', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');
     writeFileSync(join(gstackDir, 'REMOTE_VERSION'), '0.3.3\n');
@@ -123,7 +123,7 @@ describe('gstack-update-check', () => {
     expect(cache).toContain('UP_TO_DATE');
   });
 
-  // ─── Path F: Versions differ (remote fetch) ─────────────────
+  // ─── 路径 F：版本不同（远程获取）────────────────────
   test('outputs UPGRADE_AVAILABLE when versions differ', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');
     writeFileSync(join(gstackDir, 'REMOTE_VERSION'), '0.4.0\n');
@@ -135,7 +135,7 @@ describe('gstack-update-check', () => {
     expect(cache).toContain('UPGRADE_AVAILABLE 0.3.3 0.4.0');
   });
 
-  // ─── Path G: Invalid remote response ────────────────────────
+  // ─── 路径 G：无效的远程响应 ─────────────────────────────
   test('treats invalid remote response as up to date', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');
     writeFileSync(join(gstackDir, 'REMOTE_VERSION'), '<html>404 Not Found</html>\n');
@@ -147,7 +147,7 @@ describe('gstack-update-check', () => {
     expect(cache).toContain('UP_TO_DATE');
   });
 
-  // ─── Path H: Curl fails (bad URL) ──────────────────────────
+  // ─── 路径 H：Curl 失败（错误 URL）────────────────────────
   test('exits silently when remote URL is unreachable', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');
 
@@ -160,22 +160,22 @@ describe('gstack-update-check', () => {
     expect(cache).toContain('UP_TO_DATE');
   });
 
-  // ─── Path I: Corrupt cache file ─────────────────────────────
+  // ─── 路径 I：损坏的缓存文件 ─────────────────────────────
   test('falls through to remote fetch when cache is corrupt', () => {
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');
     writeFileSync(join(stateDir, 'last-update-check'), 'garbage data here');
-    // Remote says same version — should end up UP_TO_DATE
+    // 远程显示相同版本 — 最终应该是 UP_TO_DATE
     writeFileSync(join(gstackDir, 'REMOTE_VERSION'), '0.3.3\n');
 
     const { exitCode, stdout } = run();
     expect(exitCode).toBe(0);
     expect(stdout).toBe('');
-    // Cache should be overwritten with valid content
+    // 缓存应被有效内容覆盖
     const cache = readFileSync(join(stateDir, 'last-update-check'), 'utf-8');
     expect(cache).toContain('UP_TO_DATE');
   });
 
-  // ─── State dir creation ─────────────────────────────────────
+  // ─── 状态目录创建 ─────────────────────────────────────
   test('creates state dir if it does not exist', () => {
     const newStateDir = join(stateDir, 'nested', 'dir');
     writeFileSync(join(gstackDir, 'VERSION'), '0.3.3\n');

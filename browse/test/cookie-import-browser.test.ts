@@ -1,16 +1,16 @@
 /**
- * Unit tests for cookie-import-browser.ts
+ * cookie-import-browser.ts 的单元测试
  *
- * Uses a fixture SQLite database with cookies encrypted using a known test key.
- * Mocks Keychain access to return the test password.
+ * 使用带有使用已知测试密钥加密的 Cookie 的 fixture SQLite 数据库。
+ * 模拟钥匙串访问以返回测试密码。
  *
- * Test key derivation (matches real Chromium pipeline):
+ * 测试密钥派生（与真实 Chromium 流程匹配）：
  *   password = "test-keychain-password"
  *   key = PBKDF2(password, "saltysalt", 1003, 16, sha1)
  *
- * Encryption: AES-128-CBC with IV = 16 × 0x20, prefix "v10"
- * First 32 bytes of plaintext = HMAC-SHA256 tag (random for tests)
- * Remaining bytes = actual cookie value
+ * 加密：AES-128-CBC，IV = 16 × 0x20，前缀 "v10"
+ * 明文的前 32 字节 = HMAC-SHA256 标签（测试用随机值）
+ * 剩余字节 = 实际 Cookie 值
  */
 
 import { describe, test, expect, beforeAll, afterAll, mock } from 'bun:test';
@@ -20,34 +20,34 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-// ─── Test Constants ─────────────────────────────────────────────
+// ─── 测试常量 ─────────────────────────────────────────────
 
 const TEST_PASSWORD = 'test-keychain-password';
 const TEST_KEY = crypto.pbkdf2Sync(TEST_PASSWORD, 'saltysalt', 1003, 16, 'sha1');
 const IV = Buffer.alloc(16, 0x20);
 const CHROMIUM_EPOCH_OFFSET = 11644473600000000n;
 
-// Fixture DB path
+// Fixture DB 路径
 const FIXTURE_DIR = path.join(import.meta.dir, 'fixtures');
 const FIXTURE_DB = path.join(FIXTURE_DIR, 'test-cookies.db');
 
-// ─── Encryption Helper ──────────────────────────────────────────
+// ─── 加密辅助函数 ─────────────────────────────────────────
 
 function encryptCookieValue(value: string): Buffer {
-  // 32-byte HMAC tag (random for test) + actual value
+  // 32 字节 HMAC 标签（测试用随机值）+ 实际值
   const hmacTag = crypto.randomBytes(32);
   const plaintext = Buffer.concat([hmacTag, Buffer.from(value, 'utf-8')]);
 
-  // PKCS7 pad to AES block size (16 bytes)
+  // PKCS7 填充到 AES 块大小（16 字节）
   const blockSize = 16;
   const padLen = blockSize - (plaintext.length % blockSize);
   const padded = Buffer.concat([plaintext, Buffer.alloc(padLen, padLen)]);
 
   const cipher = crypto.createCipheriv('aes-128-cbc', TEST_KEY, IV);
-  cipher.setAutoPadding(false); // We padded manually
+  cipher.setAutoPadding(false); // 我们手动填充
   const encrypted = Buffer.concat([cipher.update(padded), cipher.final()]);
 
-  // Prefix with "v10"
+  // 前缀 "v10"
   return Buffer.concat([Buffer.from('v10'), encrypted]);
 }
 
@@ -55,7 +55,7 @@ function chromiumEpoch(unixSeconds: number): bigint {
   return BigInt(unixSeconds) * 1000000n + CHROMIUM_EPOCH_OFFSET;
 }
 
-// ─── Create Fixture Database ────────────────────────────────────
+// ─── 创建 Fixture 数据库 ─────────────────────────────────
 
 function createFixtureDb() {
   fs.mkdirSync(FIXTURE_DIR, { recursive: true });
@@ -82,40 +82,40 @@ function createFixtureDb() {
   const futureExpiry = Number(chromiumEpoch(Math.floor(Date.now() / 1000) + 86400 * 365));
   const pastExpiry = Number(chromiumEpoch(Math.floor(Date.now() / 1000) - 86400));
 
-  // Domain 1: .github.com — 3 encrypted cookies
+  // 域 1：.github.com — 3 个加密 Cookie
   insert.run('.github.com', 'session_id', '', encryptCookieValue('abc123'), '/', futureExpiry, 1, 1, 1, 1);
   insert.run('.github.com', 'user_token', '', encryptCookieValue('token-xyz'), '/', futureExpiry, 1, 0, 1, 0);
   insert.run('.github.com', 'theme', '', encryptCookieValue('dark'), '/', futureExpiry, 0, 0, 1, 2);
 
-  // Domain 2: .google.com — 2 cookies
+  // 域 2：.google.com — 2 个 Cookie
   insert.run('.google.com', 'NID', '', encryptCookieValue('google-nid-value'), '/', futureExpiry, 1, 1, 1, 0);
   insert.run('.google.com', 'SID', '', encryptCookieValue('google-sid-value'), '/', futureExpiry, 1, 1, 1, 1);
 
-  // Domain 3: .example.com — 1 unencrypted cookie (value field set, no encrypted_value)
+  // 域 3：.example.com — 1 个未加密 Cookie（设置了 value 字段，无 encrypted_value）
   insert.run('.example.com', 'plain_cookie', 'hello-world', Buffer.alloc(0), '/', futureExpiry, 0, 0, 1, 1);
 
-  // Domain 4: .expired.com — 1 expired cookie (should be filtered out)
+  // 域 4：.expired.com — 1 个过期 Cookie（应被过滤掉）
   insert.run('.expired.com', 'old', '', encryptCookieValue('expired-value'), '/', pastExpiry, 0, 0, 1, 1);
 
-  // Domain 5: .session.com — session cookie (has_expires=0)
+  // 域 5：.session.com — 会话 Cookie（has_expires=0）
   insert.run('.session.com', 'sess', '', encryptCookieValue('session-value'), '/', 0, 1, 1, 0, 1);
 
-  // Domain 6: .corrupt.com — cookie with garbage encrypted_value
+  // 域 6：.corrupt.com — encrypted_value 为垃圾数据的 Cookie
   insert.run('.corrupt.com', 'bad', '', Buffer.from('v10' + 'not-valid-ciphertext-at-all'), '/', futureExpiry, 0, 0, 1, 1);
 
-  // Domain 7: .mixed.com — one good, one corrupt
+  // 域 7：.mixed.com — 一个正常，一个损坏
   insert.run('.mixed.com', 'good', '', encryptCookieValue('mixed-good'), '/', futureExpiry, 0, 0, 1, 1);
   insert.run('.mixed.com', 'bad', '', Buffer.from('v10' + 'garbage-data-here!!!'), '/', futureExpiry, 0, 0, 1, 1);
 
   db.close();
 }
 
-// ─── Mock Setup ─────────────────────────────────────────────────
-// We need to mock:
-// 1. The Keychain access (getKeychainPassword) to return TEST_PASSWORD
-// 2. The cookie DB path resolution to use our fixture DB
+// ─── 模拟设置 ─────────────────────────────────────────────
+// 我们需要模拟：
+// 1. 钥匙串访问（getKeychainPassword）返回 TEST_PASSWORD
+// 2. Cookie DB 路径解析使用我们的 fixture DB
 
-// We'll import the module after setting up the mocks
+// 我们将在设置模拟后导入模块
 let findInstalledBrowsers: any;
 let listDomains: any;
 let importCookies: any;
@@ -124,14 +124,14 @@ let CookieImportError: any;
 beforeAll(async () => {
   createFixtureDb();
 
-  // Mock Bun.spawn to return test password for keychain access
+  // 模拟 Bun.spawn 为钥匙串访问返回测试密码
   const origSpawn = Bun.spawn;
-  // @ts-ignore - monkey-patching for test
+  // @ts-ignore - 为测试进行猴子补丁
   Bun.spawn = function(cmd: any, opts: any) {
-    // Intercept security find-generic-password calls
+    // 拦截 security find-generic-password 调用
     if (Array.isArray(cmd) && cmd[0] === 'security' && cmd[1] === 'find-generic-password') {
       const service = cmd[3]; // -s <service>
-      // Return test password for any known test service
+      // 为任何已知测试服务返回测试密码
       return {
         stdout: new ReadableStream({
           start(controller) {
@@ -146,11 +146,11 @@ beforeAll(async () => {
         kill: () => {},
       };
     }
-    // Pass through other spawn calls
+    // 传递其他 spawn 调用
     return origSpawn(cmd, opts);
   };
 
-  // Import the module (uses our mocked Bun.spawn)
+  // 导入模块（使用我们模拟的 Bun.spawn）
   const mod = await import('../src/cookie-import-browser');
   findInstalledBrowsers = mod.findInstalledBrowsers;
   listDomains = mod.listDomains;
@@ -159,38 +159,37 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  // Clean up fixture DB
+  // 清理 fixture DB
   try { fs.unlinkSync(FIXTURE_DB); } catch {}
   try { fs.rmdirSync(FIXTURE_DIR); } catch {}
 });
 
-// ─── Helper: Override DB path for tests ─────────────────────────
-// The real code resolves paths via ~/Library/Application Support/<browser>/Default/Cookies
-// We need to test against our fixture DB directly. We'll test the pure decryption functions
-// by calling importCookies with a browser that points to our fixture.
-// Since the module uses a hardcoded registry, we test the decryption logic via a different approach:
-// We'll directly call the internal decryption by setting up the DB in the expected location.
+// ─── 辅助函数：为测试覆盖 DB 路径 ─────────────────────────
+// 真实代码通过 ~/Library/Application Support/<browser>/Default/Cookies 解析路径
+// 我们需要直接测试我们的 fixture DB。我们将通过不同的方法测试解密逻辑：
+// 由于模块使用硬编码注册表，我们通过不同方法测试解密逻辑：
+// 我们将通过在预期位置设置 DB 直接调用内部解密。
 
-// For the unit tests below, we test the decryption pipeline by:
-// 1. Creating encrypted cookies with known values
-// 2. Decrypting them with the module's decryption logic
-// The actual DB path resolution is tested separately.
+// 对于下面的单元测试，我们通过以下方式测试解密流程：
+// 1. 创建具有已知值的加密 Cookie
+// 2. 使用模块的解密逻辑解密它们
+// 实际的 DB 路径解析单独测试。
 
-// ─── Tests ──────────────────────────────────────────────────────
+// ─── 测试 ─────────────────────────────────────────────────
 
 describe('Cookie Import Browser', () => {
 
   describe('Decryption Pipeline', () => {
     test('encrypts and decrypts round-trip correctly', () => {
-      // Verify our test helper produces valid ciphertext
+      // 验证我们的测试辅助函数生成有效的密文
       const encrypted = encryptCookieValue('hello-world');
       expect(encrypted.slice(0, 3).toString()).toBe('v10');
 
-      // Decrypt manually to verify
+      // 手动解密以验证
       const ciphertext = encrypted.slice(3);
       const decipher = crypto.createDecipheriv('aes-128-cbc', TEST_KEY, IV);
       const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-      // Skip 32-byte HMAC tag
+      // 跳过 32 字节 HMAC 标签
       const value = plaintext.slice(32).toString('utf-8');
       expect(value).toBe('hello-world');
     });
@@ -200,9 +199,9 @@ describe('Cookie Import Browser', () => {
       const ciphertext = encrypted.slice(3);
       const decipher = crypto.createDecipheriv('aes-128-cbc', TEST_KEY, IV);
       const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-      // 32-byte tag + empty value → slice(32) = empty
-      expect(plaintext.length).toBe(32); // just the HMAC tag, padded to block boundary? Actually 32 + 0 padded = 48
-      // With PKCS7 padding: 32 bytes + 16 bytes of padding = 48 bytes padded → decrypts to 32 bytes + padding removed = 32 bytes
+      // 32 字节标签 + 空值 → slice(32) = 空
+      expect(plaintext.length).toBe(32); // 仅 HMAC 标签，填充到块边界？实际上 32 + 0 填充 = 48
+      // 使用 PKCS7 填充：32 字节 + 16 字节填充 = 48 字节填充 → 解密为 32 字节 + 移除填充 = 32 字节
     });
 
     test('handles special characters in cookie values', () => {
@@ -284,7 +283,7 @@ describe('Cookie Import Browser', () => {
 
   describe('sameSite Mapping', () => {
     test('maps sameSite values correctly', () => {
-      // Read from fixture DB and verify mapping
+      // 从 fixture DB 读取并验证映射
       const db = new Database(FIXTURE_DB, { readonly: true });
 
       // samesite=0 → None
@@ -305,7 +304,7 @@ describe('Cookie Import Browser', () => {
 
   describe('Chromium Epoch Conversion', () => {
     test('converts Chromium epoch to Unix timestamp correctly', () => {
-      // Round-trip: pick a known Unix timestamp, convert to Chromium, convert back
+      // 往返：选择已知的 Unix 时间戳，转换为 Chromium，再转换回来
       const knownUnix = 1704067200; // 2024-01-01T00:00:00Z
       const chromiumTs = BigInt(knownUnix) * 1000000n + CHROMIUM_EPOCH_OFFSET;
       const unixTs = Number((chromiumTs - CHROMIUM_EPOCH_OFFSET) / 1000000n);
@@ -319,7 +318,7 @@ describe('Cookie Import Browser', () => {
       ).get() as any;
       db.close();
       expect(row.has_expires).toBe(0);
-      // When has_expires=0, the module should return expires=-1
+      // 当 has_expires=0 时，模块应返回 expires=-1
     });
   });
 
@@ -343,7 +342,7 @@ describe('Cookie Import Browser', () => {
     test('findInstalledBrowsers returns array', () => {
       const browsers = findInstalledBrowsers();
       expect(Array.isArray(browsers)).toBe(true);
-      // Each entry should have the right shape
+      // 每个条目应具有正确的形状
       for (const b of browsers) {
         expect(b).toHaveProperty('name');
         expect(b).toHaveProperty('dataDir');
@@ -366,9 +365,9 @@ describe('Cookie Import Browser', () => {
 
   describe('Profile Validation', () => {
     test('rejects path traversal in profile names', () => {
-      // The validateProfile function should reject profiles with / or ..
-      // We can't call it directly (internal), but we can test via listDomains
-      // which calls validateProfile
+      // validateProfile 函数应拒绝带有 / 或 .. 的配置文件
+      // 我们无法直接调用它（内部函数），但可以通过 listDomains 测试
+      // 它会调用 validateProfile
       expect(() => listDomains('chrome', '../etc')).toThrow(/Invalid profile/);
       expect(() => listDomains('chrome', 'Default/../../etc')).toThrow(/Invalid profile/);
     });

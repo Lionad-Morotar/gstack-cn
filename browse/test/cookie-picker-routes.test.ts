@@ -1,14 +1,14 @@
 /**
- * Tests for cookie-picker route handler
+ * cookie-picker 路由处理器的测试
  *
- * Tests the HTTP glue layer directly with mock BrowserManager objects.
- * Verifies that all routes return valid JSON (not HTML) with correct CORS headers.
+ * 使用模拟 BrowserManager 对象直接测试 HTTP 粘合层。
+ * 验证所有路由返回有效的 JSON（而非 HTML）并带有正确的 CORS 头。
  */
 
 import { describe, test, expect } from 'bun:test';
 import { handleCookiePickerRoute } from '../src/cookie-picker-routes';
 
-// ─── Mock BrowserManager ──────────────────────────────────────
+// ─── 模拟 BrowserManager ─────────────────────────────────────
 
 function mockBrowserManager() {
   const addedCookies: any[] = [];
@@ -40,7 +40,7 @@ function makeReq(method: string, body?: any): Request {
   return new Request('http://127.0.0.1:9470', opts);
 }
 
-// ─── Tests ──────────────────────────────────────────────────────
+// ─── 测试 ─────────────────────────────────────────────────
 
 describe('cookie-picker-routes', () => {
   describe('CORS', () => {

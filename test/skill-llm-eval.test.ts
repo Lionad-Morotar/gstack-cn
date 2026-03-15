@@ -1,13 +1,12 @@
 /**
- * LLM-as-a-Judge evals for generated SKILL.md quality.
+ * 用于生成的 SKILL.md 质量的 LLM-as-a-Judge 评估。
  *
- * Uses the Anthropic API directly (not Agent SDK) to evaluate whether
- * generated command docs are clear, complete, and actionable for an AI agent.
+ * 直接使用 Anthropic API（不是 Agent SDK）来评估生成的命令文档是否清晰、完整，并且对 AI 智能体可操作。
  *
- * Requires: ANTHROPIC_API_KEY env var
- * Run: ANTHROPIC_API_KEY=sk-... bun test test/skill-llm-eval.test.ts
+ * 需要：ANTHROPIC_API_KEY 环境变量
+ * 运行：ANTHROPIC_API_KEY=sk-... bun test test/skill-llm-eval.test.ts
  *
- * Cost: ~$0.05-0.15 per run (sonnet)
+ * 成本：每次运行约 0.05-0.15 美元（sonnet）
  */
 
 import { describe, test, expect } from 'bun:test';
@@ -20,10 +19,10 @@ const hasApiKey = !!process.env.ANTHROPIC_API_KEY;
 const describeEval = hasApiKey ? describe : describe.skip;
 
 interface JudgeScore {
-  clarity: number;       // 1-5: can an agent understand what each command does?
-  completeness: number;  // 1-5: are all args, flags, valid values documented?
-  actionability: number; // 1-5: can an agent use this to construct correct commands?
-  reasoning: string;     // why the scores were given
+  clarity: number;       // 1-5：智能体能理解每个命令的作用吗？
+  completeness: number;  // 1-5：所有参数、标志、有效值都记录了吗？
+  actionability: number; // 1-5：智能体能用这个构造正确的命令吗？
+  reasoning: string;     // 为什么给出这些分数
 }
 
 async function judge(section: string, prompt: string): Promise<JudgeScore> {

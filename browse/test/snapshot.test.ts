@@ -1,8 +1,7 @@
 /**
- * Snapshot command tests
+ * 快照命令测试
  *
- * Tests: accessibility tree snapshots, ref-based element selection,
- * ref invalidation on navigation, and ref resolution in commands.
+ * 测试内容：无障碍树快照、基于引用的元素选择、导航时的引用失效，以及命令中的引用解析。
  */
 
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
@@ -31,7 +30,7 @@ afterAll(() => {
   setTimeout(() => process.exit(0), 500);
 });
 
-// ─── Snapshot Output ────────────────────────────────────────────
+// ─── 快照输出 ───────────────────────────────────────────────────
 
 describe('Snapshot', () => {
   test('snapshot returns accessibility tree with refs', async () => {
@@ -50,7 +49,7 @@ describe('Snapshot', () => {
     expect(result).toContain('[button]');
     expect(result).toContain('[link]');
     expect(result).toContain('[textbox]');
-    // Should NOT contain non-interactive roles like heading or paragraph
+    // 不应包含非交互式角色，如 heading 或 paragraph
     expect(result).not.toContain('[heading]');
   });
 
@@ -58,7 +57,7 @@ describe('Snapshot', () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const full = await handleMetaCommand('snapshot', [], bm, shutdown);
     const compact = await handleMetaCommand('snapshot', ['-c'], bm, shutdown);
-    // Compact should have fewer lines (empty structural elements removed)
+    // 紧凑模式应具有更少的行数（空结构元素已移除）
     const fullLines = full.split('\n').length;
     const compactLines = compact.split('\n').length;
     expect(compactLines).toBeLessThanOrEqual(fullLines);
@@ -68,25 +67,25 @@ describe('Snapshot', () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const shallow = await handleMetaCommand('snapshot', ['-d', '2'], bm, shutdown);
     const deep = await handleMetaCommand('snapshot', [], bm, shutdown);
-    // Shallow should have fewer or equal lines
+    // 浅层快照应具有更少或相等的行数
     expect(shallow.split('\n').length).toBeLessThanOrEqual(deep.split('\n').length);
   });
 
   test('snapshot -s "#main" scopes to selector', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const scoped = await handleMetaCommand('snapshot', ['-s', '#main'], bm, shutdown);
-    // Should contain elements inside #main
+    // 应包含 #main 内部的元素
     expect(scoped).toContain('[button]');
     expect(scoped).toContain('"Submit"');
-    // Should NOT contain elements outside #main (like nav links)
+    // 不应包含 #main 外部的元素（如导航链接）
     expect(scoped).not.toContain('"Internal Link"');
   });
 
   test('snapshot on page with no interactive elements', async () => {
-    // Navigate to about:blank which has minimal content
+    // 导航到 content 最少的 about:blank
     await handleWriteCommand('goto', [baseUrl + '/basic.html'], bm);
     const result = await handleMetaCommand('snapshot', ['-i'], bm, shutdown);
-    // basic.html has links, so this should find those
+    // basic.html 有链接，所以应该能找到
     expect(result).toContain('[link]');
   });
 
@@ -94,19 +93,19 @@ describe('Snapshot', () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const snap1 = await handleMetaCommand('snapshot', [], bm, shutdown);
     const snap2 = await handleMetaCommand('snapshot', [], bm, shutdown);
-    // Both should have @e1 (refs restart from 1)
+    // 两者都应有 @e1（引用从 1 重新开始）
     expect(snap1).toContain('@e1');
     expect(snap2).toContain('@e1');
   });
 });
 
-// ─── Ref-Based Interaction ──────────────────────────────────────
+// ─── 基于引用的交互 ──────────────────────────────────────────────
 
 describe('Ref resolution', () => {
   test('click @ref works after snapshot', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const snap = await handleMetaCommand('snapshot', ['-i'], bm, shutdown);
-    // Find a button ref
+    // 找到一个按钮引用
     const buttonLine = snap.split('\n').find(l => l.includes('[button]') && l.includes('"Submit"'));
     expect(buttonLine).toBeDefined();
     const refMatch = buttonLine!.match(/@(e\d+)/);
@@ -119,7 +118,7 @@ describe('Ref resolution', () => {
   test('fill @ref works after snapshot', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const snap = await handleMetaCommand('snapshot', ['-i'], bm, shutdown);
-    // Find a textbox ref (Username)
+    // 找到一个文本框引用（用户名）
     const textboxLine = snap.split('\n').find(l => l.includes('[textbox]') && l.includes('"Username"'));
     expect(textboxLine).toBeDefined();
     const refMatch = textboxLine!.match(/@(e\d+)/);
@@ -143,7 +142,7 @@ describe('Ref resolution', () => {
   test('html @ref returns innerHTML', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const snap = await handleMetaCommand('snapshot', [], bm, shutdown);
-    // Find a heading ref
+    // 找到一个标题引用
     const headingLine = snap.split('\n').find(l => l.includes('[heading]') && l.includes('"Snapshot Test"'));
     expect(headingLine).toBeDefined();
     const refMatch = headingLine!.match(/@(e\d+)/);
@@ -173,18 +172,18 @@ describe('Ref resolution', () => {
   });
 });
 
-// ─── Ref Invalidation ───────────────────────────────────────────
+// ─── 引用失效 ───────────────────────────────────────────────────
 
 describe('Ref invalidation', () => {
   test('stale ref after goto returns clear error', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     await handleMetaCommand('snapshot', ['-i'], bm, shutdown);
-    // Navigate away — should invalidate refs
+    // 导航离开——应使引用失效
     await handleWriteCommand('goto', [baseUrl + '/basic.html'], bm);
-    // Try to use old ref
+    // 尝试使用旧引用
     try {
       await handleWriteCommand('click', ['@e1'], bm);
-      expect(true).toBe(false); // Should not reach here
+      expect(true).toBe(false); // 不应到达这里
     } catch (err: any) {
       expect(err.message).toContain('not found');
       expect(err.message).toContain('snapshot');
@@ -195,17 +194,17 @@ describe('Ref invalidation', () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     await handleMetaCommand('snapshot', ['-i'], bm, shutdown);
     expect(bm.getRefCount()).toBeGreaterThan(0);
-    // Navigate
+    // 导航
     await handleWriteCommand('goto', [baseUrl + '/basic.html'], bm);
     expect(bm.getRefCount()).toBe(0);
   });
 });
 
-// ─── Snapshot Diffing ──────────────────────────────────────────
+// ─── 快照差异比较 ────────────────────────────────────────────────
 
 describe('Snapshot diff', () => {
   test('first snapshot -D stores baseline', async () => {
-    // Clear any previous snapshot
+    // 清除任何先前的快照
     bm.setLastSnapshot(null);
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const result = await handleMetaCommand('snapshot', ['-D'], bm, shutdown);
@@ -215,11 +214,11 @@ describe('Snapshot diff', () => {
 
   test('snapshot -D shows diff after change', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
-    // Take first snapshot
+    // 拍摄第一张快照
     await handleMetaCommand('snapshot', [], bm, shutdown);
-    // Modify DOM
+    // 修改 DOM
     await handleReadCommand('js', ['document.querySelector("h1").textContent = "Changed Title"'], bm);
-    // Take diff
+    // 拍摄差异
     const diff = await handleMetaCommand('snapshot', ['-D'], bm, shutdown);
     expect(diff).toContain('---');
     expect(diff).toContain('+++');
@@ -231,15 +230,15 @@ describe('Snapshot diff', () => {
     await handleWriteCommand('goto', [baseUrl + '/basic.html'], bm);
     await handleMetaCommand('snapshot', [], bm, shutdown);
     const diff = await handleMetaCommand('snapshot', ['-D'], bm, shutdown);
-    // All lines should be unchanged (prefixed with space)
+    // 所有行应保持不变（以空格为前缀）
     const lines = diff.split('\n').filter(l => l.startsWith('+') || l.startsWith('-'));
-    // Header lines start with --- and +++ so filter those
+    // 标题行以 --- 和 +++ 开头，因此过滤掉这些
     const contentChanges = lines.filter(l => !l.startsWith('---') && !l.startsWith('+++'));
     expect(contentChanges.length).toBe(0);
   });
 });
 
-// ─── Annotated Screenshots ─────────────────────────────────────
+// ─── 带注释的截图 ───────────────────────────────────────────────
 
 describe('Annotated screenshots', () => {
   test('snapshot -a creates annotated screenshot', async () => {
@@ -276,15 +275,15 @@ describe('Annotated screenshots', () => {
   test('annotation overlays are cleaned up', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     await handleMetaCommand('snapshot', ['-a'], bm, shutdown);
-    // Check that overlays are removed
+    // 检查覆盖层是否已移除
     const overlays = await handleReadCommand('js', ['document.querySelectorAll(".__browse_annotation__").length'], bm);
     expect(overlays).toBe('0');
-    // Clean up default file
+    // 清理默认文件
     try { fs.unlinkSync('/tmp/browse-annotated.png'); } catch {}
   });
 });
 
-// ─── Cursor-Interactive ────────────────────────────────────────
+// ─── 光标交互 ────────────────────────────────────────────────────
 
 describe('Cursor-interactive', () => {
   test('snapshot -C finds cursor:pointer elements', async () => {
@@ -310,7 +309,7 @@ describe('Cursor-interactive', () => {
   test('@c ref is clickable', async () => {
     await handleWriteCommand('goto', [baseUrl + '/cursor-interactive.html'], bm);
     const snap = await handleMetaCommand('snapshot', ['-C'], bm, shutdown);
-    // Find a @c ref
+    // 找到一个 @c 引用
     const cLine = snap.split('\n').find(l => l.includes('@c'));
     if (cLine) {
       const refMatch = cLine.match(/@(c\d+)/);
@@ -324,22 +323,22 @@ describe('Cursor-interactive', () => {
   test('snapshot -C on page with no cursor elements', async () => {
     await handleWriteCommand('goto', [baseUrl + '/empty.html'], bm);
     const result = await handleMetaCommand('snapshot', ['-C'], bm, shutdown);
-    // Should not contain cursor-interactive section
+    // 不应包含 cursor-interactive 部分
     expect(result).not.toContain('cursor-interactive');
   });
 
   test('snapshot -i -C combines both modes', async () => {
     await handleWriteCommand('goto', [baseUrl + '/cursor-interactive.html'], bm);
     const result = await handleMetaCommand('snapshot', ['-i', '-C'], bm, shutdown);
-    // Should have interactive elements (button, link)
+    // 应包含交互式元素（按钮、链接）
     expect(result).toContain('[button]');
     expect(result).toContain('[link]');
-    // And cursor-interactive section
+    // 以及 cursor-interactive 部分
     expect(result).toContain('cursor-interactive');
   });
 });
 
-// ─── Snapshot Error Paths ───────────────────────────────────────
+// ─── 快照错误路径 ────────────────────────────────────────────────
 
 describe('Snapshot errors', () => {
   test('unknown flag throws', async () => {
@@ -389,30 +388,30 @@ describe('Snapshot errors', () => {
   });
 });
 
-// ─── Combined Flags ─────────────────────────────────────────────
+// ─── 组合标志 ───────────────────────────────────────────────────
 
 describe('Snapshot combined flags', () => {
   test('-i -c -d 2 combines all filters', async () => {
     await handleWriteCommand('goto', [baseUrl + '/snapshot.html'], bm);
     const result = await handleMetaCommand('snapshot', ['-i', '-c', '-d', '2'], bm, shutdown);
-    // Should be filtered to interactive, compact, shallow
+    // 应过滤为交互式、紧凑、浅层
     expect(result).toContain('[button]');
     expect(result).toContain('[link]');
-    // Should NOT contain deep nested non-interactive elements
+    // 不应包含深层嵌套的非交互式元素
     expect(result).not.toContain('[heading]');
   });
 
   test('closetab last tab auto-creates new', async () => {
-    // Get down to 1 tab
+    // 减少到 1 个标签页
     const tabs = await bm.getTabListWithTitles();
     for (let i = 1; i < tabs.length; i++) {
       await bm.closeTab(tabs[i].id);
     }
     expect(bm.getTabCount()).toBe(1);
-    // Close the last tab
+    // 关闭最后一个标签页
     const lastTab = (await bm.getTabListWithTitles())[0];
     await bm.closeTab(lastTab.id);
-    // Should have auto-created a new tab
+    // 应自动创建新标签页
     expect(bm.getTabCount()).toBe(1);
   });
 });

@@ -1,13 +1,13 @@
 /**
- * Shared config for browse CLI + server.
+ * browse CLI + 服务器的共享配置。
  *
- * Resolution:
- *   1. BROWSE_STATE_FILE env → derive stateDir from parent
+ * 解析顺序：
+ *   1. BROWSE_STATE_FILE 环境变量 → 从父目录派生 stateDir
  *   2. git rev-parse --show-toplevel → projectDir/.gstack/
- *   3. process.cwd() fallback (non-git environments)
+ *   3. process.cwd() 后备（非 git 环境）
  *
- * The CLI computes the config and passes BROWSE_STATE_FILE to the
- * spawned server. The server derives all paths from that env var.
+ * CLI 计算配置并将 BROWSE_STATE_FILE 传递给
+ * 生成的服务器。服务器从该环境变量派生所有路径。
  */
 
 import * as fs from 'fs';
@@ -23,14 +23,14 @@ export interface BrowseConfig {
 }
 
 /**
- * Detect the git repository root, or null if not in a repo / git unavailable.
+ * 检测 git 仓库根目录，若不在仓库中或 git 不可用则返回 null。
  */
 export function getGitRoot(): string | null {
   try {
     const proc = Bun.spawnSync(['git', 'rev-parse', '--show-toplevel'], {
       stdout: 'pipe',
       stderr: 'pipe',
-      timeout: 2_000, // Don't hang if .git is broken
+      timeout: 2_000, // 如果 .git 损坏，不要挂起
     });
     if (proc.exitCode !== 0) return null;
     return proc.stdout.toString().trim() || null;
@@ -40,11 +40,11 @@ export function getGitRoot(): string | null {
 }
 
 /**
- * Resolve all browse config paths.
+ * 解析所有 browse 配置路径。
  *
- * If BROWSE_STATE_FILE is set (e.g. by CLI when spawning server, or by
- * tests for isolation), all paths are derived from it. Otherwise, the
- * project root is detected via git or cwd.
+ * 如果设置了 BROWSE_STATE_FILE（例如由 CLI 在生成服务器时设置，
+ * 或由测试为隔离设置），则从该文件派生所有路径。否则，
+ * 通过 git 或当前工作目录检测项目根目录。
  */
 export function resolveConfig(
   env: Record<string, string | undefined> = process.env,
@@ -56,7 +56,7 @@ export function resolveConfig(
   if (env.BROWSE_STATE_FILE) {
     stateFile = env.BROWSE_STATE_FILE;
     stateDir = path.dirname(stateFile);
-    projectDir = path.dirname(stateDir); // parent of .gstack/
+    projectDir = path.dirname(stateDir); // .gstack/ 的父目录
   } else {
     projectDir = getGitRoot() || process.cwd();
     stateDir = path.join(projectDir, '.gstack');
@@ -74,26 +74,26 @@ export function resolveConfig(
 }
 
 /**
- * Create the .gstack/ state directory if it doesn't exist.
- * Throws with a clear message on permission errors.
+ * 创建 .gstack/ 状态目录（如果不存在）。
+ * 权限错误时抛出清晰的消息。
  */
 export function ensureStateDir(config: BrowseConfig): void {
   try {
     fs.mkdirSync(config.stateDir, { recursive: true });
   } catch (err: any) {
     if (err.code === 'EACCES') {
-      throw new Error(`Cannot create state directory ${config.stateDir}: permission denied`);
+      throw new Error(`无法创建状态目录 ${config.stateDir}：权限被拒绝`);
     }
     if (err.code === 'ENOTDIR') {
-      throw new Error(`Cannot create state directory ${config.stateDir}: a file exists at that path`);
+      throw new Error(`无法创建状态目录 ${config.stateDir}：该路径上存在一个文件`);
     }
     throw err;
   }
 }
 
 /**
- * Read the binary version (git SHA) from browse/dist/.version.
- * Returns null if the file doesn't exist or can't be read.
+ * 从 browse/dist/.version 读取二进制版本（git SHA）。
+ * 如果文件不存在或无法读取，则返回 null。
  */
 export function readVersionHash(execPath: string = process.execPath): string | null {
   try {

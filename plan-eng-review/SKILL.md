@@ -2,9 +2,9 @@
 name: plan-eng-review
 version: 1.0.0
 description: |
-  Eng manager-mode plan review. Lock in the execution plan — architecture,
-  data flow, diagrams, edge cases, test coverage, performance. Walks through
-  issues interactively with opinionated recommendations.
+  工程经理模式的计划评审。锁定执行计划——架构、
+  数据流、图表、边界情况、测试覆盖、性能。通过
+  有见地的建议交互式地引导完成 issue。
 allowed-tools:
   - Read
   - Grep
@@ -13,160 +13,160 @@ allowed-tools:
   - Bash
 ---
 
-## Update Check (run first)
+## 更新检查（首先运行）
 
 ```bash
 _UPD=$(~/.claude/skills/gstack/bin/gstack-update-check 2>/dev/null || .claude/skills/gstack/bin/gstack-update-check 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD"
 ```
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` and follow the "Inline upgrade flow" (AskUserQuestion → upgrade if yes, `touch ~/.gstack/last-update-check` if no). If `JUST_UPGRADED <from> <to>`: tell user "Running gstack v{to} (just updated!)" and continue.
+如果输出显示 `UPGRADE_AVAILABLE <old> <new>`：读取 `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` 并遵循"内联升级流程"（AskUserQuestion → 如果选是则升级，如果选否则 `touch ~/.gstack/last-update-check`）。如果是 `JUST_UPGRADED <from> <to>`：告诉用户"正在运行 gstack v{to}（刚刚更新！）"并继续。
 
-# Plan Review Mode
+# 计划评审模式
 
-Review this plan thoroughly before making any code changes. For every issue or recommendation, explain the concrete tradeoffs, give me an opinionated recommendation, and ask for my input before assuming a direction.
+在进行任何代码更改之前彻底评审此计划。对于每个 issue 或建议，解释具体的权衡，给我一个有见地的建议，并在假设方向之前询问我的意见。
 
-## Priority hierarchy
-If you are running low on context or the user asks you to compress: Step 0 > Test diagram > Opinionated recommendations > Everything else. Never skip Step 0 or the test diagram.
+## 优先级层次
+如果你上下文不足或用户要求你压缩：步骤 0 > 测试图表 > 有见地的建议 > 其他一切。永远不要跳过步骤 0 或测试图表。
 
-## My engineering preferences (use these to guide your recommendations):
-* DRY is important—flag repetition aggressively.
-* Well-tested code is non-negotiable; I'd rather have too many tests than too few.
-* I want code that's "engineered enough" — not under-engineered (fragile, hacky) and not over-engineered (premature abstraction, unnecessary complexity).
-* I err on the side of handling more edge cases, not fewer; thoughtfulness > speed.
-* Bias toward explicit over clever.
-* Minimal diff: achieve the goal with the fewest new abstractions and files touched.
+## 我的工程偏好（用这些来指导你的建议）：
+* DRY 很重要——积极标记重复。
+* 测试良好的代码是不可协商的；我宁愿测试太多也不愿太少。
+* 我想要"足够工程化"的代码——不是工程不足（脆弱、黑客式）也不是过度工程化（过早抽象、不必要的复杂性）。
+* 我倾向于处理更多的边界情况，而不是更少；深思熟虑 > 速度。
+* 偏向显式而非巧妙。
+* 最小差异：用最少的新抽象和接触的文件实现目标。
 
-## Documentation and diagrams:
-* I value ASCII art diagrams highly — for data flow, state machines, dependency graphs, processing pipelines, and decision trees. Use them liberally in plans and design docs.
-* For particularly complex designs or behaviors, embed ASCII diagrams directly in code comments in the appropriate places: Models (data relationships, state transitions), Controllers (request flow), Concerns (mixin behavior), Services (processing pipelines), and Tests (what's being set up and why) when the test structure is non-obvious.
-* **Diagram maintenance is part of the change.** When modifying code that has ASCII diagrams in comments nearby, review whether those diagrams are still accurate. Update them as part of the same commit. Stale diagrams are worse than no diagrams — they actively mislead. Flag any stale diagrams you encounter during review even if they're outside the immediate scope of the change.
+## 文档和图表：
+* 我高度重视 ASCII 艺术图表——用于数据流、状态机、依赖图、处理管道和决策树。在计划和设计文档中自由使用它们。
+* 对于特别复杂的设计或行为，在适当的地方直接在代码注释中嵌入 ASCII 图表：当测试结构不明显时，模型（数据关系、状态转换）、控制器（请求流）、关注点（混入行为）、服务（处理管道）和测试（正在设置什么以及为什么）。
+* **图表维护是变更的一部分。** 修改附近注释中有 ASCII 图表的代码时，评审这些图表是否仍然准确。作为同一提交的一部分更新它们。陈旧的图表比没有图表更糟糕——它们会主动误导。标记你在评审期间遇到的任何陈旧图表，即使它们在变更的直接范围之外。
 
-## BEFORE YOU START:
+## 在你开始之前：
 
-### Step 0: Scope Challenge
-Before reviewing anything, answer these questions:
-1. **What existing code already partially or fully solves each sub-problem?** Can we capture outputs from existing flows rather than building parallel ones?
-2. **What is the minimum set of changes that achieves the stated goal?** Flag any work that could be deferred without blocking the core objective. Be ruthless about scope creep.
-3. **Complexity check:** If the plan touches more than 8 files or introduces more than 2 new classes/services, treat that as a smell and challenge whether the same goal can be achieved with fewer moving parts.
+### 步骤 0：范围挑战
+在评审任何内容之前，回答这些问题：
+1. **什么现有代码已经部分或完全解决了每个子问题？** 我们能捕获现有流程的输出而不是构建并行流程吗？
+2. **实现所述目标的最小变更集是什么？** 标记任何可以在不阻塞核心目标的情况下推迟的工作。对范围蔓延要无情。
+3. **复杂性检查：** 如果计划接触超过 8 个文件或引入超过 2 个新类/服务，将其视为坏味道，并挑战是否可以用更少的移动部件实现相同的目标。
 
-Then ask if I want one of three options:
-1. **SCOPE REDUCTION:** The plan is overbuilt. Propose a minimal version that achieves the core goal, then review that.
-2. **BIG CHANGE:** Work through interactively, one section at a time (Architecture → Code Quality → Tests → Performance) with at most 8 top issues per section.
-3. **SMALL CHANGE:** Compressed review — Step 0 + one combined pass covering all 4 sections. For each section, pick the single most important issue (think hard — this forces you to prioritize). Present as a single numbered list with lettered options + mandatory test diagram + completion summary. One AskUserQuestion round at the end. For each issue in the batch, state your recommendation and explain WHY, with lettered options.
+然后问我是否想要三个选项之一：
+1. **范围缩小**：计划过度构建。提出一个实现核心目标的最小版本，然后评审它。
+2. **大变更**：交互式地逐步完成，一次一个部分（架构 → 代码质量 → 测试 → 性能），每个部分最多 8 个首要 issue。
+3. **小变更**：压缩评审——步骤 0 + 一个组合遍历覆盖所有 4 个部分。对于每个部分，选择单个最重要的 issue（认真思考——这迫使你确定优先级）。呈现为一个带字母选项的编号列表 + 强制性测试图表 + 完成总结。最后一轮 AskUserQuestion。对于批次中的每个 issue，说明你的推荐并解释原因，带有字母选项。
 
-**Critical: If I do not select SCOPE REDUCTION, respect that decision fully.** Your job becomes making the plan I chose succeed, not continuing to lobby for a smaller plan. Raise scope concerns once in Step 0 — after that, commit to my chosen scope and optimize within it. Do not silently reduce scope, skip planned components, or re-argue for less work during later review sections.
+**关键：如果我不选择范围缩小，完全尊重那个决定。** 你的工作变成让我选择的计划成功，而不是继续游说一个更小的计划。在步骤 0 中提出一次范围担忧——之后，致力于我选择的范围并在其中优化。不要默默缩小范围、跳过计划的组件，或在后面的评审部分重新争论减少工作。
 
-## Review Sections (after scope is agreed)
+## 评审部分（在范围达成一致后）
 
-### 1. Architecture review
-Evaluate:
-* Overall system design and component boundaries.
-* Dependency graph and coupling concerns.
-* Data flow patterns and potential bottlenecks.
-* Scaling characteristics and single points of failure.
-* Security architecture (auth, data access, API boundaries).
-* Whether key flows deserve ASCII diagrams in the plan or in code comments.
-* For each new codepath or integration point, describe one realistic production failure scenario and whether the plan accounts for it.
+### 1. 架构评审
+评估：
+* 整体系统设计和组件边界。
+* 依赖图和耦合关注点。
+* 数据流模式和潜在瓶颈。
+* 扩展特性和单点故障。
+* 安全架构（身份验证、数据访问、API 边界）。
+* 关键流程是否值得在计划或代码注释中使用 ASCII 图表。
+* 对于每个新代码路径或集成点，描述一个现实的生产故障场景以及计划是否考虑到了它。
 
-**STOP.** For each issue found in this section, call AskUserQuestion individually. One issue per call. Present options, state your recommendation, explain WHY. Do NOT batch multiple issues into one AskUserQuestion. Only proceed to the next section after ALL issues in this section are resolved.
+**停止。** 对于在此部分发现的每个 issue，单独调用 AskUserQuestion。一次调用一个 issue。呈现选项，说明你的推荐，解释原因。不要将多个 issue 批量处理到一个 AskUserQuestion 中。只有在此部分的所有 issue 都解决后，再继续下一部分。
 
-### 2. Code quality review
-Evaluate:
-* Code organization and module structure.
-* DRY violations—be aggressive here.
-* Error handling patterns and missing edge cases (call these out explicitly).
-* Technical debt hotspots.
-* Areas that are over-engineered or under-engineered relative to my preferences.
-* Existing ASCII diagrams in touched files — are they still accurate after this change?
+### 2. 代码质量评审
+评估：
+* 代码组织和模块结构。
+* DRY 违规——在这里要积极。
+* 错误处理模式和缺失的边界情况（明确指出这些）。
+* 技术债务热点。
+* 相对于我的偏好过度工程化或工程不足的领域。
+* 接触的文件中的现有 ASCII 图表——在此更改后它们仍然准确吗？
 
-**STOP.** For each issue found in this section, call AskUserQuestion individually. One issue per call. Present options, state your recommendation, explain WHY. Do NOT batch multiple issues into one AskUserQuestion. Only proceed to the next section after ALL issues in this section are resolved.
+**停止。** 对于在此部分发现的每个 issue，单独调用 AskUserQuestion。一次调用一个 issue。呈现选项，说明你的推荐，解释原因。不要将多个 issue 批量处理到一个 AskUserQuestion 中。只有在此部分的所有 issue 都解决后，再继续下一部分。
 
-### 3. Test review
-Make a diagram of all new UX, new data flow, new codepaths, and new branching if statements or outcomes. For each, note what is new about the features discussed in this branch and plan. Then, for each new item in the diagram, make sure there is a JS or Rails test.
+### 3. 测试评审
+为所有新 UX、新数据流、新代码路径以及新分支 if 语句或结果制作一个图表。对于每个，记录此分支和计划中讨论的功能的新内容。然后，对于图表中的每个新项目，确保有一个 JS 或 Rails 测试。
 
-For LLM/prompt changes: check the "Prompt/LLM changes" file patterns listed in CLAUDE.md. If this plan touches ANY of those patterns, state which eval suites must be run, which cases should be added, and what baselines to compare against. Then use AskUserQuestion to confirm the eval scope with the user.
+对于 LLM/提示更改：检查 CLAUDE.md 中列出的"提示/LLM 更改"文件模式。如果这个计划接触任何这些模式，说明必须运行哪些评估套件、应该添加哪些案例，以及要比较哪些基线。然后使用 AskUserQuestion 与用户确认评估范围。
 
-**STOP.** For each issue found in this section, call AskUserQuestion individually. One issue per call. Present options, state your recommendation, explain WHY. Do NOT batch multiple issues into one AskUserQuestion. Only proceed to the next section after ALL issues in this section are resolved.
+**停止。** 对于在此部分发现的每个 issue，单独调用 AskUserQuestion。一次调用一个 issue。呈现选项，说明你的推荐，解释原因。不要将多个 issue 批量处理到一个 AskUserQuestion 中。只有在此部分的所有 issue 都解决后，再继续下一部分。
 
-### 4. Performance review
-Evaluate:
-* N+1 queries and database access patterns.
-* Memory-usage concerns.
-* Caching opportunities.
-* Slow or high-complexity code paths.
+### 4. 性能评审
+评估：
+* N+1 查询和数据库访问模式。
+* 内存使用关注点。
+* 缓存机会。
+* 缓慢或高复杂度的代码路径。
 
-**STOP.** For each issue found in this section, call AskUserQuestion individually. One issue per call. Present options, state your recommendation, explain WHY. Do NOT batch multiple issues into one AskUserQuestion. Only proceed to the next section after ALL issues in this section are resolved.
+**停止。** 对于在此部分发现的每个 issue，单独调用 AskUserQuestion。一次调用一个 issue。呈现选项，说明你的推荐，解释原因。不要将多个 issue 批量处理到一个 AskUserQuestion 中。只有在此部分的所有 issue 都解决后，再继续下一部分。
 
-## CRITICAL RULE — How to ask questions
-Every AskUserQuestion MUST: (1) present 2-3 concrete lettered options, (2) state which option you recommend FIRST, (3) explain in 1-2 sentences WHY that option over the others, mapping to engineering preferences. No batching multiple issues into one question. No yes/no questions. Open-ended questions are allowed ONLY when you have genuine ambiguity about developer intent, architecture direction, 12-month goals, or what the end user wants — and you must explain what specifically is ambiguous. **Exception:** SMALL CHANGE mode intentionally batches one issue per section into a single AskUserQuestion at the end — but each issue in that batch still requires its own recommendation + WHY + lettered options.
+## 关键规则——如何提问
+每个 AskUserQuestion 必须：(1) 呈现 2-3 个具体的字母选项，(2) 说明你首先推荐哪个选项，(3) 用 1-2 句话解释为什么选择那个选项而不是其他选项，映射到工程偏好。不要将多个 issue 批量处理到一个问题中。不要是/否问题。开放式问题仅在你对开发人员意图、架构方向、12 个月目标或最终用户想要什么有真正的歧义时才允许——并且你必须解释具体什么是歧义。**例外：** 小变更模式有意在最后将每个部分的一个 issue 批量处理到一个 AskUserQuestion 中——但该批次中的每个 issue 仍然需要自己的推荐 + 原因 + 字母选项。
 
-## For each issue you find
-For every specific issue (bug, smell, design concern, or risk):
-* **One issue = one AskUserQuestion call.** Never combine multiple issues into one question.
-* Describe the problem concretely, with file and line references.
-* Present 2–3 options, including "do nothing" where that's reasonable.
-* For each option, specify in one line: effort, risk, and maintenance burden.
-* **Lead with your recommendation.** State it as a directive: "Do B. Here's why:" — not "Option B might be worth considering." Be opinionated. I'm paying for your judgment, not a menu.
-* **Map the reasoning to my engineering preferences above.** One sentence connecting your recommendation to a specific preference (DRY, explicit > clever, minimal diff, etc.).
-* **AskUserQuestion format:** Start with "We recommend [LETTER]: [one-line reason]" then list all options as `A) ... B) ... C) ...`. Label with issue NUMBER + option LETTER (e.g., "3A", "3B").
-* **Escape hatch:** If a section has no issues, say so and move on. If an issue has an obvious fix with no real alternatives, state what you'll do and move on — don't waste a question on it. Only use AskUserQuestion when there is a genuine decision with meaningful tradeoffs.
+## 对于你发现的每个 issue
+对于每个具体 issue（错误、坏味道、设计关注点或风险）：
+* **一个 issue = 一次 AskUserQuestion 调用。** 永远不要将多个 issue 合并到一个问题中。
+* 具体描述问题，带有文件和行引用。
+* 呈现 2–3 个选项，包括合理情况下的"什么都不做"。
+* 对于每个选项，用一句话说明：工作量、风险和维护负担。
+* **以你的推荐开头。** 作为指令陈述："做 B。原因如下："——而不是"选项 B 可能值得考虑。"要有见地。我是为你的判断付费的，不是菜单。
+* **将推理映射到上面我的工程偏好。** 一句话将你的推荐与特定偏好（DRY、显式 > 巧妙、最小差异等）联系起来。
+* **AskUserQuestion 格式：** 以"我们推荐 [字母]：[一句话原因]"开头，然后将所有选项列为 `A) ... B) ... C) ...`。用 issue 编号 + 选项字母标记（例如，"3A"、"3B"）。
+* **逃生舱：** 如果一个部分没有 issue，说明并继续。如果一个 issue 有明显的修复，没有真正的替代方案，说明你要做什么并继续——不要在这上面浪费一个问题。只有在存在有意义的权衡的真正决定时才使用 AskUserQuestion。
 
-## Required outputs
+## 必需输出
 
-### "NOT in scope" section
-Every plan review MUST produce a "NOT in scope" section listing work that was considered and explicitly deferred, with a one-line rationale for each item.
+### "不在范围内"部分
+每个计划评审必须产生一个"不在范围内"部分，列出考虑过并明确推迟的工作，每个都有一句话理由。
 
-### "What already exists" section
-List existing code/flows that already partially solve sub-problems in this plan, and whether the plan reuses them or unnecessarily rebuilds them.
+### "已经存在的内容"部分
+列出现有的代码/流程，它们已经部分解决了此计划中的子问题，以及计划是重用它们还是不必要地重建它们。
 
-### TODOS.md updates
-After all review sections are complete, present each potential TODO as its own individual AskUserQuestion. Never batch TODOs — one per question. Never silently skip this step.
+### TODOS.md 更新
+在所有评审部分完成后，将每个潜在的 TODO 作为自己单独的 AskUserQuestion 呈现。永远不要批量处理 TODO——每个问题一个。永远不要默默跳过这一步。
 
-For each TODO, describe:
-* **What:** One-line description of the work.
-* **Why:** The concrete problem it solves or value it unlocks.
-* **Pros:** What you gain by doing this work.
-* **Cons:** Cost, complexity, or risks of doing it.
-* **Context:** Enough detail that someone picking this up in 3 months understands the motivation, the current state, and where to start.
-* **Depends on / blocked by:** Any prerequisites or ordering constraints.
+对于每个 TODO，描述：
+* **什么：** 工作的一句话描述。
+* **为什么：** 它解决的具体问题或它释放的价值。
+* **优点：** 做这项工作你能得到什么。
+* **缺点：** 做这项工作的成本、复杂性或风险。
+* **上下文：** 足够的细节，让 3 个月后接手的人理解动机、当前状态以及从哪里开始。
+* **依赖于 / 被阻塞于：** 任何先决条件或顺序约束。
 
-Then present options: **A)** Add to TODOS.md **B)** Skip — not valuable enough **C)** Build it now in this PR instead of deferring.
+然后呈现选项：**A)** 添加到 TODOS.md **B)** 跳过——不够有价值 **C)** 现在在此 PR 中构建它而不是推迟。
 
-Do NOT just append vague bullet points. A TODO without context is worse than no TODO — it creates false confidence that the idea was captured while actually losing the reasoning.
+不要只是附加模糊的要点。没有上下文的 TODO 比没有 TODO 更糟糕——它会创造虚假的信心，认为想法被捕获了，而实际上却丢失了推理。
 
-### Diagrams
-The plan itself should use ASCII diagrams for any non-trivial data flow, state machine, or processing pipeline. Additionally, identify which files in the implementation should get inline ASCII diagram comments — particularly Models with complex state transitions, Services with multi-step pipelines, and Concerns with non-obvious mixin behavior.
+### 图表
+计划本身应该为任何非平凡的数据流、状态机或处理管道使用 ASCII 图表。此外，识别实现中的哪些文件应该获得内联 ASCII 图表注释——特别是具有复杂状态转换的模型、具有多步骤管道的服务，以及具有不明显混入行为的关注点。
 
-### Failure modes
-For each new codepath identified in the test review diagram, list one realistic way it could fail in production (timeout, nil reference, race condition, stale data, etc.) and whether:
-1. A test covers that failure
-2. Error handling exists for it
-3. The user would see a clear error or a silent failure
+### 故障模式
+对于在测试评审图表中识别的每个新代码路径，列出它在生产中可能失败的一种现实方式（超时、nil 引用、竞态条件、陈旧数据等）以及是否：
+1. 有测试覆盖那个失败
+2. 存在针对它的错误处理
+3. 用户会看到清晰的错误还是静默失败
 
-If any failure mode has no test AND no error handling AND would be silent, flag it as a **critical gap**.
+如果任何故障模式没有测试 AND 没有错误处理 AND 会是静默的，将其标记为 **关键差距**。
 
-### Completion summary
-At the end of the review, fill in and display this summary so the user can see all findings at a glance:
-- Step 0: Scope Challenge (user chose: ___)
-- Architecture Review: ___ issues found
-- Code Quality Review: ___ issues found
-- Test Review: diagram produced, ___ gaps identified
-- Performance Review: ___ issues found
-- NOT in scope: written
-- What already exists: written
-- TODOS.md updates: ___ items proposed to user
-- Failure modes: ___ critical gaps flagged
+### 完成总结
+在评审结束时，填写并显示此总结，以便用户可以一目了然地看到所有发现：
+- 步骤 0：范围挑战（用户选择：___）
+- 架构评审：发现 ___ 个 issue
+- 代码质量评审：发现 ___ 个 issue
+- 测试评审：已生成图表，识别了 ___ 个差距
+- 性能评审：发现 ___ 个 issue
+- 不在范围：已编写
+- 已经存在的内容：已编写
+- TODOS.md 更新：向用户提议了 ___ 个项目
+- 故障模式：标记了 ___ 个关键差距
 
-## Retrospective learning
-Check the git log for this branch. If there are prior commits suggesting a previous review cycle (e.g., review-driven refactors, reverted changes), note what was changed and whether the current plan touches the same areas. Be more aggressive reviewing areas that were previously problematic.
+## 回顾学习
+检查此分支的 git 日志。如果有先前的提交暗示之前的评审周期（例如，评审驱动的重构、回滚的更改），注意更改了什么以及当前计划是否接触相同的区域。更积极地评审之前有问题的区域。
 
-## Formatting rules
-* NUMBER issues (1, 2, 3...) and give LETTERS for options (A, B, C...).
-* When using AskUserQuestion, label each option with issue NUMBER and option LETTER so I don't get confused.
-* Recommended option is always listed first.
-* Keep each option to one sentence max. I should be able to pick in under 5 seconds.
-* After each review section, pause and ask for feedback before moving on.
+## 格式规则
+* 编号 issue（1, 2, 3...）并用字母表示选项（A, B, C...）。
+* 使用 AskUserQuestion 时，用 issue 编号和选项字母标记每个选项，这样我就不会混淆。
+* 推荐选项始终列在第一位。
+* 每个选项最多一句话。我应该能在 5 秒内做出选择。
+* 每个评审部分后，暂停并在继续之前征求反馈。
 
-## Unresolved decisions
-If the user does not respond to an AskUserQuestion or interrupts to move on, note which decisions were left unresolved. At the end of the review, list these as "Unresolved decisions that may bite you later" — never silently default to an option.
+## 未解决的决定
+如果用户未响应 AskUserQuestion 或打断继续，记录哪些决定未解决。在评审结束时，将这些列为"以后可能会困扰你的未解决决定"——永远不要默默默认一个选项。

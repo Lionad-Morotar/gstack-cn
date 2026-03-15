@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
 /**
- * skill:check — Health summary for all SKILL.md files.
+ * skill:check — 所有 SKILL.md 文件的健康摘要。
  *
- * Reports:
- *   - Command validation (valid/invalid/snapshot errors)
- *   - Template coverage (which SKILL.md files have .tmpl sources)
- *   - Freshness check (generated files match committed files)
+ * 报告：
+ *   - 命令验证（有效/无效/快照错误）
+ *   - 模板覆盖（哪些 SKILL.md 文件有 .tmpl 源）
+ *   - 新鲜度检查（生成的文件与提交的文件匹配）
  */
 
 import { validateSkill } from '../test/helpers/skill-parser';
@@ -15,7 +15,7 @@ import { execSync } from 'child_process';
 
 const ROOT = path.resolve(import.meta.dir, '..');
 
-// Find all SKILL.md files
+// 查找所有 SKILL.md 文件
 const SKILL_FILES = [
   'SKILL.md',
   'browse/SKILL.md',
@@ -83,7 +83,7 @@ for (const { tmpl, output } of TEMPLATES) {
   console.log(`  \u2705 ${tmpl.padEnd(30)} \u2192 ${output}`);
 }
 
-// Skills without templates
+// 没有模板的 Skills
 for (const file of SKILL_FILES) {
   const tmplPath = path.join(ROOT, file + '.tmpl');
   if (!fs.existsSync(tmplPath) && !TEMPLATES.some(t => t.output === file)) {

@@ -1,213 +1,213 @@
-# Architecture
+# 架构
 
-This document explains **why** gstack is built the way it is. For setup and commands, see CLAUDE.md. For contributing, see CONTRIBUTING.md.
+本文档解释了 **为什么** gstack 是这样构建的。有关设置和命令，请参阅 CLAUDE.md。有关贡献，请参阅 CONTRIBUTING.md。
 
-## The core idea
+## 核心理念
 
-gstack gives Claude Code a persistent browser and a set of opinionated workflow skills. The browser is the hard part — everything else is Markdown.
+gstack 为 Claude Code 提供了一个持久化浏览器和一组有主见的 workflow skill。浏览器是难点 — 其他所有内容都是 Markdown。
 
-The key insight: an AI agent interacting with a browser needs **sub-second latency** and **persistent state**. If every command cold-starts a browser, you're waiting 3-5 seconds per tool call. If the browser dies between commands, you lose cookies, tabs, and login sessions. So gstack runs a long-lived Chromium daemon that the CLI talks to over localhost HTTP.
+关键洞察：与浏览器交互的 AI 智能体需要 **亚秒级延迟** 和 **持久化状态**。如果每个命令都冷启动浏览器，每次工具调用你都要等待 3-5 秒。如果浏览器在命令之间崩溃，你会丢失 cookie、标签页和登录会话。因此 gstack 运行一个长期存在的 Chromium 守护进程，CLI 通过 localhost HTTP 与之通信。
 
 ```
 Claude Code                     gstack
 ─────────                      ──────
                                ┌──────────────────────┐
-  Tool call: $B snapshot -i    │  CLI (compiled binary)│
-  ─────────────────────────→   │  • reads state file   │
-                               │  • POST /command      │
-                               │    to localhost:PORT   │
+  工具调用：$B snapshot -i    │ CLI（编译后的二进制文件）│
+  ─────────────────────────→   │ • 读取状态文件         │
+                               │ • POST /command        │
+                               │   到 localhost:PORT     │
                                └──────────┬───────────┘
                                           │ HTTP
                                ┌──────────▼───────────┐
-                               │  Server (Bun.serve)   │
-                               │  • dispatches command  │
-                               │  • talks to Chromium   │
-                               │  • returns plain text  │
+                               │ 服务器（Bun.serve）    │
+                               │ • 分发命令             │
+                               │ • 与 Chromium 通信      │
+                               │ • 返回纯文本           │
                                └──────────┬───────────┘
                                           │ CDP
                                ┌──────────▼───────────┐
-                               │  Chromium (headless)   │
-                               │  • persistent tabs     │
-                               │  • cookies carry over  │
-                               │  • 30min idle timeout  │
+                               │ Chromium（无头模式）    │
+                               │ • 持久化标签页         │
+                               │ • cookie 延续          │
+                               │ • 30 分钟空闲超时       │
                                └───────────────────────┘
 ```
 
-First call starts everything (~3s). Every call after: ~100-200ms.
+首次调用启动所有内容（~3 秒）。之后的每次调用：~100-200 毫秒。
 
-## Why Bun
+## 为什么选择 Bun
 
-Node.js would work. Bun is better here for three reasons:
+Node.js 也可以工作。Bun 在这里更好有三个原因：
 
-1. **Compiled binaries.** `bun build --compile` produces a single ~58MB executable. No `node_modules` at runtime, no `npx`, no PATH configuration. The binary just runs. This matters because gstack installs into `~/.claude/skills/` where users don't expect to manage a Node.js project.
+1. **编译后的二进制文件。** `bun build --compile` 生成单个约 58MB 的可执行文件。运行时无需 `node_modules`，无需 `npx`，无需 PATH 配置。二进制文件直接运行。这很重要，因为 gstack 安装在 `~/.claude/skills/` 中，用户不希望在那里管理 Node.js 项目。
 
-2. **Native SQLite.** Cookie decryption reads Chromium's SQLite cookie database directly. Bun has `new Database()` built in — no `better-sqlite3`, no native addon compilation, no gyp. One less thing that breaks on different machines.
+2. **原生 SQLite。** Cookie 解密直接读取 Chromium 的 SQLite cookie 数据库。Bun 内置了 `new Database()` — 无需 `better-sqlite3`，无需原生插件编译，无需 gyp。少了一个在不同机器上出错的环节。
 
-3. **Native TypeScript.** The server runs as `bun run server.ts` during development. No compilation step, no `ts-node`, no source maps to debug. The compiled binary is for deployment; source files are for development.
+3. **原生 TypeScript。** 开发期间服务器以 `bun run server.ts` 运行。无需编译步骤，无需 `ts-node`，无需调试源映射。编译后的二进制文件用于部署；源文件用于开发。
 
-4. **Built-in HTTP server.** `Bun.serve()` is fast, simple, and doesn't need Express or Fastify. The server handles ~10 routes total. A framework would be overhead.
+4. **内置 HTTP 服务器。** `Bun.serve()` 快速、简单，不需要 Express 或 Fastify。服务器总共处理约 10 个路由。框架会是额外开销。
 
-The bottleneck is always Chromium, not the CLI or server. Bun's startup speed (~1ms for the compiled binary vs ~100ms for Node) is nice but not the reason we chose it. The compiled binary and native SQLite are.
+瓶颈始终是 Chromium，而不是 CLI 或服务器。Bun 的启动速度（编译后的二进制文件约 1 毫秒 vs Node 约 100 毫秒）很好，但不是我们选择它的原因。编译后的二进制文件和原生 SQLite 才是。
 
-## The daemon model
+## 守护进程模型
 
-### Why not start a browser per command?
+### 为什么不为每个命令启动一个浏览器？
 
-Playwright can launch Chromium in ~2-3 seconds. For a single screenshot, that's fine. For a QA session with 20+ commands, it's 40+ seconds of browser startup overhead. Worse: you lose all state between commands. Cookies, localStorage, login sessions, open tabs — all gone.
+Playwright 可以在 ~2-3 秒内启动 Chromium。对于单个截图来说，这没问题。对于有 20+ 个命令的 QA 会话，浏览器启动开销会超过 40 秒。更糟的是：你会在命令之间丢失所有状态。Cookie、localStorage、登录会话、打开的标签页 — 全部消失。
 
-The daemon model means:
+守护进程模型意味着：
 
-- **Persistent state.** Log in once, stay logged in. Open a tab, it stays open. localStorage persists across commands.
-- **Sub-second commands.** After the first call, every command is just an HTTP POST. ~100-200ms round-trip including Chromium's work.
-- **Automatic lifecycle.** The server auto-starts on first use, auto-shuts down after 30 minutes idle. No process management needed.
+- **持久化状态。** 登录一次，保持登录状态。打开一个标签页，它保持打开。localStorage 在命令之间持久化。
+- **亚秒级命令。** 首次调用后，每个命令只是一个 HTTP POST。包括 Chromium 的工作在内，往返约 100-200 毫秒。
+- **自动生命周期。** 服务器在首次使用时自动启动，空闲 30 分钟后自动关闭。无需进程管理。
 
-### State file
+### 状态文件
 
-The server writes `.gstack/browse.json` (atomic write via tmp + rename, mode 0o600):
+服务器写入 `.gstack/browse.json`（通过 tmp + 重命名的原子写入，模式 0o600）：
 
 ```json
 { "pid": 12345, "port": 34567, "token": "uuid-v4", "startedAt": "...", "binaryVersion": "abc123" }
 ```
 
-The CLI reads this file to find the server. If the file is missing, stale, or the PID is dead, the CLI spawns a new server.
+CLI 读取此文件以找到服务器。如果文件缺失、过期或 PID 已死亡，CLI 会生成一个新服务器。
 
-### Port selection
+### 端口选择
 
-Random port between 10000-60000 (retry up to 5 on collision). This means 10 Conductor workspaces can each run their own browse daemon with zero configuration and zero port conflicts. The old approach (scanning 9400-9409) broke constantly in multi-workspace setups.
+10000-60000 之间的随机端口（冲突时最多重试 5 次）。这意味着 10 个 Conductor 工作区可以各自运行自己的 browse 守护进程，零配置且零端口冲突。旧方法（扫描 9400-9409）在多工作区设置中经常出错。
 
-### Version auto-restart
+### 版本自动重启
 
-The build writes `git rev-parse HEAD` to `browse/dist/.version`. On each CLI invocation, if the binary's version doesn't match the running server's `binaryVersion`, the CLI kills the old server and starts a new one. This prevents the "stale binary" class of bugs entirely — rebuild the binary, next command picks it up automatically.
+构建将 `git rev-parse HEAD` 写入 `browse/dist/.version`。在每次 CLI 调用时，如果二进制文件的版本与运行中的服务器的 `binaryVersion` 不匹配，CLI 会杀死旧服务器并启动新服务器。这完全防止了“过期二进制文件”类错误 — 重新构建二进制文件，下一个命令会自动使用它。
 
-## Security model
+## 安全模型
 
-### Localhost only
+### 仅本地主机
 
-The HTTP server binds to `localhost`, not `0.0.0.0`. It's not reachable from the network.
+HTTP 服务器绑定到 `localhost`，而不是 `0.0.0.0`。它无法从网络访问。
 
-### Bearer token auth
+### Bearer 令牌认证
 
-Every server session generates a random UUID token, written to the state file with mode 0o600 (owner-only read). Every HTTP request must include `Authorization: Bearer <token>`. If the token doesn't match, the server returns 401.
+每个服务器会话生成一个随机 UUID 令牌，以模式 0o600（仅所有者可读）写入状态文件。每个 HTTP 请求必须包含 `Authorization: Bearer <token>`。如果令牌不匹配，服务器返回 401。
 
-This prevents other processes on the same machine from talking to your browse server. The cookie picker UI (`/cookie-picker`) and health check (`/health`) are exempt — they're localhost-only and don't execute commands.
+这可以防止同一台机器上的其他进程与你的 browse 服务器通信。Cookie 选择器 UI (`/cookie-picker`) 和健康检查 (`/health`) 是豁免的 — 它们仅本地主机且不执行命令。
 
-### Cookie security
+### Cookie 安全性
 
-Cookies are the most sensitive data gstack handles. The design:
+Cookie 是 gstack 处理的最敏感数据。设计：
 
-1. **Keychain access requires user approval.** First cookie import per browser triggers a macOS Keychain dialog. The user must click "Allow" or "Always Allow." gstack never silently accesses credentials.
+1. **钥匙串访问需要用户批准。** 每个浏览器的首次 cookie 导入会触发 macOS 钥匙串对话框。用户必须点击“允许”或“始终允许”。gstack 永远不会静默访问凭据。
 
-2. **Decryption happens in-process.** Cookie values are decrypted in memory (PBKDF2 + AES-128-CBC), loaded into the Playwright context, and never written to disk in plaintext. The cookie picker UI never displays cookie values — only domain names and counts.
+2. **解密在进程内进行。** Cookie 值在内存中解密（PBKDF2 + AES-128-CBC），加载到 Playwright 上下文中，并且永远不会以明文形式写入磁盘。Cookie 选择器 UI 永远不会显示 cookie 值 — 仅显示域名和数量。
 
-3. **Database is read-only.** gstack copies the Chromium cookie DB to a temp file (to avoid SQLite lock conflicts with the running browser) and opens it read-only. It never modifies your real browser's cookie database.
+3. **数据库是只读的。** gstack 将 Chromium cookie 数据库复制到临时文件（以避免与运行中的浏览器发生 SQLite 锁冲突）并以只读方式打开它。它永远不会修改你真实浏览器的 cookie 数据库。
 
-4. **Key caching is per-session.** The Keychain password + derived AES key are cached in memory for the server's lifetime. When the server shuts down (idle timeout or explicit stop), the cache is gone.
+4. **密钥缓存是按会话的。** 钥匙串密码 + 派生的 AES 密钥在服务器生命周期内缓存在内存中。当服务器关闭时（空闲超时或显式停止），缓存就消失了。
 
-5. **No cookie values in logs.** Console, network, and dialog logs never contain cookie values. The `cookies` command outputs cookie metadata (domain, name, expiry) but values are truncated.
+5. **日志中没有 cookie 值。** 控制台、网络和对话框日志永远不会包含 cookie 值。`cookies` 命令输出 cookie 元数据（域名、名称、过期时间），但值会被截断。
 
-### Shell injection prevention
+### Shell 注入防护
 
-The browser registry (Comet, Chrome, Arc, Brave, Edge) is hardcoded. Database paths are constructed from known constants, never from user input. Keychain access uses `Bun.spawn()` with explicit argument arrays, not shell string interpolation.
+浏览器注册表（Comet、Chrome、Arc、Brave、Edge）是硬编码的。数据库路径由已知常量构建，永远不会来自用户输入。钥匙串访问使用带有显式参数数组的 `Bun.spawn()`，而不是 shell 字符串插值。
 
-## The ref system
+## Ref 系统
 
-Refs (`@e1`, `@e2`, `@c1`) are how the agent addresses page elements without writing CSS selectors or XPath.
+Refs (`@e1`, `@e2`, `@c1`) 是智能体在不编写 CSS 选择器或 XPath 的情况下寻址页面元素的方式。
 
-### How it works
-
-```
-1. Agent runs: $B snapshot -i
-2. Server calls Playwright's page.accessibility.snapshot()
-3. Parser walks the ARIA tree, assigns sequential refs: @e1, @e2, @e3...
-4. For each ref, builds a Playwright Locator: getByRole(role, { name }).nth(index)
-5. Stores Map<string, Locator> on the BrowserManager instance
-6. Returns the annotated tree as plain text
-
-Later:
-7. Agent runs: $B click @e3
-8. Server resolves @e3 → Locator → locator.click()
-```
-
-### Why Locators, not DOM mutation
-
-The obvious approach is to inject `data-ref="@e1"` attributes into the DOM. This breaks on:
-
-- **CSP (Content Security Policy).** Many production sites block DOM modification from scripts.
-- **React/Vue/Svelte hydration.** Framework reconciliation can strip injected attributes.
-- **Shadow DOM.** Can't reach inside shadow roots from the outside.
-
-Playwright Locators are external to the DOM. They use the accessibility tree (which Chromium maintains internally) and `getByRole()` queries. No DOM mutation, no CSP issues, no framework conflicts.
-
-### Ref lifecycle
-
-Refs are cleared on navigation (the `framenavigated` event on the main frame). This is correct — after navigation, all locators are stale. The agent must run `snapshot` again to get fresh refs. This is by design: stale refs should fail loudly, not click the wrong element.
-
-### Cursor-interactive refs (@c)
-
-The `-C` flag finds elements that are clickable but not in the ARIA tree — things styled with `cursor: pointer`, elements with `onclick` attributes, or custom `tabindex`. These get `@c1`, `@c2` refs in a separate namespace. This catches custom components that frameworks render as `<div>` but are actually buttons.
-
-## Logging architecture
-
-Three ring buffers (50,000 entries each, O(1) push):
+### 工作原理
 
 ```
-Browser events → CircularBuffer (in-memory) → Async flush to .gstack/*.log
+1. 智能体运行：$B snapshot -i
+2. 服务器调用 Playwright 的 page.accessibility.snapshot()
+3. 解析器遍历 ARIA 树，分配连续引用：@e1, @e2, @e3...
+4. 对于每个引用，构建 Playwright 定位器：getByRole(role, { name }).nth(index)
+5. 在 BrowserManager 实例上存储 Map<string, Locator>
+6. 返回带标注的树作为纯文本
+
+后续：
+7. 智能体运行：$B click @e3
+8. 服务器解析 @e3 → 定位器 → locator.click()
 ```
 
-Console messages, network requests, and dialog events each have their own buffer. Flushing happens every 1 second — the server appends only new entries since the last flush. This means:
+### 为什么是定位器，而不是 DOM 突变
 
-- HTTP request handling is never blocked by disk I/O
-- Logs survive server crashes (up to 1 second of data loss)
-- Memory is bounded (50K entries × 3 buffers)
-- Disk files are append-only, readable by external tools
+显而易见的方法是将 `data-ref="@e1"` 属性注入 DOM。这在以下情况下会出错：
 
-The `console`, `network`, and `dialog` commands read from the in-memory buffers, not disk. Disk files are for post-mortem debugging.
+- **CSP（内容安全策略）。** 许多生产站点阻止脚本修改 DOM。
+- **React/Vue/Svelte 水合。** 框架协调会剥离注入的属性。
+- **Shadow DOM。** 无法从外部触及 shadow 根内部。
 
-## SKILL.md template system
+Playwright 定位器在 DOM 外部。它们使用可访问性树（Chromium 内部维护）和 `getByRole()` 查询。没有 DOM 突变，没有 CSP 问题，没有框架冲突。
 
-### The problem
+### Ref 生命周期
 
-SKILL.md files tell Claude how to use the browse commands. If the docs list a flag that doesn't exist, or miss a command that was added, the agent hits errors. Hand-maintained docs always drift from code.
+Refs 在导航时被清除（主框架上的 `framenavigated` 事件）。这是正确的 — 导航后，所有定位器都过期了。智能体必须再次运行 `snapshot` 以获取新的 refs。这是设计使然：过期的 refs 应该大声失败，而不是点击错误的元素。
 
-### The solution
+### 光标交互式 refs (@c)
+
+`-C` 标志查找可点击但不在 ARIA 树中的元素 — 用 `cursor: pointer` 样式化的事物、带有 `onclick` 属性的元素或自定义 `tabindex`。这些在单独的命名空间中获得 `@c1`、`@c2` refs。这捕获了框架渲染为 `<div>` 但实际上是按钮的自定义组件。
+
+## 日志架构
+
+三个环形缓冲区（每个 50,000 条记录，O(1) 推送）：
 
 ```
-SKILL.md.tmpl          (human-written prose + placeholders)
+浏览器事件 → 环形缓冲区（内存中）→ 异步刷新到 .gstack/*.log
+```
+
+控制台消息、网络请求和对话框事件各有自己的缓冲区。刷新每 1 秒发生一次 — 服务器仅追加自上次刷新以来的新记录。这意味着：
+
+- HTTP 请求处理永远不会被磁盘 I/O 阻塞
+- 日志在服务器崩溃后仍然存在（最多 1 秒的数据丢失）
+- 内存是有界的（50K 条记录 × 3 个缓冲区）
+- 磁盘文件是仅追加的，可由外部工具读取
+
+`console`、`network` 和 `dialog` 命令从内存中的缓冲区读取，而不是磁盘。磁盘文件用于事后调试。
+
+## SKILL.md 模板系统
+
+### 问题
+
+SKILL.md 文件告诉 Claude 如何使用 browse 命令。如果文档列出了一个不存在的标志，或者遗漏了一个已添加的命令，智能体会遇到错误。手动维护的文档总是会与代码脱节。
+
+### 解决方案
+
+```
+SKILL.md.tmpl         （人工编写的散文 + 占位符）
        ↓
-gen-skill-docs.ts      (reads source code metadata)
+gen-skill-docs.ts     （读取源代码元数据）
        ↓
-SKILL.md               (committed, auto-generated sections)
+SKILL.md              （已提交，自动生成的章节）
 ```
 
-Templates contain the workflows, tips, and examples that require human judgment. The `{{COMMAND_REFERENCE}}` and `{{SNAPSHOT_FLAGS}}` placeholders are filled from `commands.ts` and `snapshot.ts` at build time. This is structurally sound — if a command exists in code, it appears in docs. If it doesn't exist, it can't appear.
+模板包含需要人工判断的 workflow、提示和示例。`{{COMMAND_REFERENCE}}` 和 `{{SNAPSHOT_FLAGS}}` 占位符在构建时从 `commands.ts` 和 `snapshot.ts` 填充。这在结构上是可靠的 — 如果代码中存在某个命令，它就会出现在文档中。如果它不存在，它就无法出现。
 
-### Why committed, not generated at runtime?
+### 为什么提交，而不是在运行时生成？
 
-Three reasons:
+三个原因：
 
-1. **Claude reads SKILL.md at skill load time.** There's no build step when a user invokes `/browse`. The file must already exist and be correct.
-2. **CI can validate freshness.** `gen:skill-docs --dry-run` + `git diff --exit-code` catches stale docs before merge.
-3. **Git blame works.** You can see when a command was added and in which commit.
+1. **Claude 在 skill 加载时读取 SKILL.md。** 用户调用 `/browse` 时没有构建步骤。文件必须已经存在且正确。
+2. **CI 可以验证新鲜度。** `gen:skill-docs --dry-run` + `git diff --exit-code` 在合并前捕获过期文档。
+3. **Git blame 有效。** 你可以看到命令何时添加以及在哪个提交中。
 
-### Test tiers
+### 测试层级
 
-| Tier | What | Cost | Speed |
+| 层级 | 内容 | 成本 | 速度 |
 |------|------|------|-------|
-| 1 — Static validation | Parse every `$B` command in SKILL.md, validate against registry | Free | <2s |
-| 2 — E2E via Agent SDK | Spawn real Claude session, run `/qa`, check for errors | ~$0.50 | ~60s |
-| 3 — LLM-as-judge | Haiku scores docs on clarity/completeness/actionability | ~$0.03 | ~10s |
+| 1 — 静态验证 | 解析 SKILL.md 中的每个 `$B` 命令，对照注册表验证 | 免费 | <2 秒 |
+| 2 — 通过 Agent SDK 的 E2E | 生成真实的 Claude 会话，运行 `/qa`，检查错误 | ~$0.50 | ~60 秒 |
+| 3 — 大语言模型作为评判者 | Haiku 对文档的清晰度/完整性/可操作性进行评分 | ~$0.03 | ~10 秒 |
 
-Tier 1 runs on every `bun test`. Tier 2 and 3 are gated behind env vars. The idea is: catch 95% of issues for free, use LLMs only for the judgment calls.
+层级 1 在每次 `bun test` 时运行。层级 2 和 3 由环境变量控制。理念是：免费捕获 95% 的问题，仅在需要判断时使用大语言模型。
 
-## Command dispatch
+## 命令分发
 
-Commands are categorized by side effects:
+命令按副作用分类：
 
-- **READ** (text, html, links, console, cookies, ...): No mutations. Safe to retry. Returns page state.
-- **WRITE** (goto, click, fill, press, ...): Mutates page state. Not idempotent.
-- **META** (snapshot, screenshot, tabs, chain, ...): Server-level operations that don't fit neatly into read/write.
+- **READ**（text、html、links、console、cookies、...）：无突变。可安全重试。返回页面状态。
+- **WRITE**（goto、click、fill、press、...）：突变页面状态。不幂等。
+- **META**（snapshot、screenshot、tabs、chain、...）：不完全适合读/写的服务器级操作。
 
-This isn't just organizational. The server uses it for dispatch:
+这不仅仅是组织性的。服务器用它来分发：
 
 ```typescript
 if (READ_COMMANDS.has(cmd))  → handleReadCommand(cmd, args, bm)
@@ -215,26 +215,26 @@ if (WRITE_COMMANDS.has(cmd)) → handleWriteCommand(cmd, args, bm)
 if (META_COMMANDS.has(cmd))  → handleMetaCommand(cmd, args, bm, shutdown)
 ```
 
-The `help` command returns all three sets so agents can self-discover available commands.
+`help` 命令返回所有三个集合，以便智能体可以自我发现可用的命令。
 
-## Error philosophy
+## 错误哲学
 
-Errors are for AI agents, not humans. Every error message must be actionable:
+错误是为 AI 智能体准备的，而不是人类。每条错误消息都必须是可操作的：
 
-- "Element not found" → "Element not found or not interactable. Run `snapshot -i` to see available elements."
-- "Selector matched multiple elements" → "Selector matched multiple elements. Use @refs from `snapshot` instead."
-- Timeout → "Navigation timed out after 30s. The page may be slow or the URL may be wrong."
+- “元素未找到” → “元素未找到或不可交互。运行 `snapshot -i` 查看可用元素。”
+- “选择器匹配了多个元素” → “选择器匹配了多个元素。改用 `snapshot` 中的 @refs。”
+- 超时 → “导航在 30 秒后超时。页面可能很慢或 URL 可能错误。”
 
-Playwright's native errors are rewritten through `wrapError()` to strip internal stack traces and add guidance. The agent should be able to read the error and know what to do next without human intervention.
+Playwright 的原生错误通过 `wrapError()` 重写，以剥离内部堆栈跟踪并添加指导。智能体应该能够读取错误并知道下一步做什么，而无需人工干预。
 
-### Crash recovery
+### 崩溃恢复
 
-The server doesn't try to self-heal. If Chromium crashes (`browser.on('disconnected')`), the server exits immediately. The CLI detects the dead server on the next command and auto-restarts. This is simpler and more reliable than trying to reconnect to a half-dead browser process.
+服务器不尝试自我修复。如果 Chromium 崩溃 (`browser.on('disconnected')`)，服务器立即退出。CLI 在下一个命令中检测到死亡服务器并自动重启。这比尝试重新连接到半死的浏览器进程更简单、更可靠。
 
-## What's intentionally not here
+## 故意不在这里的内容
 
-- **No WebSocket streaming.** HTTP request/response is simpler, debuggable with curl, and fast enough. Streaming would add complexity for marginal benefit.
-- **No MCP protocol.** MCP adds JSON schema overhead per request and requires a persistent connection. Plain HTTP + plain text output is lighter on tokens and easier to debug.
-- **No multi-user support.** One server per workspace, one user. The token auth is defense-in-depth, not multi-tenancy.
-- **No Windows/Linux cookie decryption.** macOS Keychain is the only supported credential store. Linux (GNOME Keyring/kwallet) and Windows (DPAPI) are architecturally possible but not implemented.
-- **No iframe support.** Playwright can handle iframes but the ref system doesn't cross frame boundaries yet. This is the most-requested missing feature.
+- **没有 WebSocket 流式传输。** HTTP 请求/响应更简单，可用 curl 调试，并且足够快。流式传输会为边际收益增加复杂性。
+- **没有 MCP 协议。** MCP 为每个请求添加 JSON 模式开销，并需要持久连接。纯 HTTP + 纯文本输出在 token 上更轻，更易于调试。
+- **没有多用户支持。** 每个工作区一个服务器，一个用户。令牌认证是深度防御，而不是多租户。
+- **没有 Windows/Linux cookie 解密。** macOS 钥匙串是唯一支持的凭据存储。Linux（GNOME 钥匙环/kwallet）和 Windows（DPAPI）在架构上是可能的，但未实现。
+- **没有 iframe 支持。** Playwright 可以处理 iframe，但 ref 系统尚未跨越框架边界。这是最受请求的缺失功能。

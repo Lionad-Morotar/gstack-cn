@@ -1,12 +1,12 @@
 /**
- * gstack CLI — thin wrapper that talks to the persistent server
+ * gstack CLI — 与持久化服务器通信的轻量级包装器
  *
- * Flow:
- *   1. Read .gstack/browse.json for port + token
- *   2. If missing or stale PID → start server in background
- *   3. Health check + version mismatch detection
- *   4. Send command via HTTP POST
- *   5. Print response to stdout (or stderr for errors)
+ * 流程:
+ *   1. 读取 .gstack/browse.json 获取端口和令牌
+ *   2. 如果缺失或 PID 过期 → 在后台启动服务器
+ *   3. 健康检查 + 版本不匹配检测
+ *   4. 通过 HTTP POST 发送命令
+ *   5. 将响应打印到 stdout（错误则打印到 stderr）
  */
 
 import * as fs from 'fs';
@@ -14,7 +14,7 @@ import * as path from 'path';
 import { resolveConfig, ensureStateDir, readVersionHash } from './config';
 
 const config = resolveConfig();
-const MAX_START_WAIT = 8000; // 8 seconds to start
+const MAX_START_WAIT = 8000; // 启动超时 8 秒
 
 export function resolveServerScript(
   env: Record<string, string | undefined> = process.env,
@@ -25,7 +25,7 @@ export function resolveServerScript(
     return env.BROWSE_SERVER_SCRIPT;
   }
 
-  // Dev mode: cli.ts runs directly from browse/src
+  // 开发模式：cli.ts 直接从 browse/src 运行
   if (metaDir.startsWith('/') && !metaDir.includes('$bunfs')) {
     const direct = path.resolve(metaDir, 'server.ts');
     if (fs.existsSync(direct)) {
@@ -33,7 +33,7 @@ export function resolveServerScript(
     }
   }
 
-  // Compiled binary: derive the source tree from browse/dist/browse
+  // 编译后的二进制文件：从 browse/dist/browse 推导源代码树
   if (execPath) {
     const adjacent = path.resolve(path.dirname(execPath), '..', 'src', 'server.ts');
     if (fs.existsSync(adjacent)) {
@@ -42,7 +42,7 @@ export function resolveServerScript(
   }
 
   throw new Error(
-    'Cannot find server.ts. Set BROWSE_SERVER_SCRIPT env or run from the browse source tree.'
+    '无法找到 server.ts。请设置 BROWSE_SERVER_SCRIPT 环境变量或从 browse 源代码树中运行。'
   );
 }
 
@@ -57,7 +57,7 @@ interface ServerState {
   binaryVersion?: string;
 }
 
-// ─── State File ────────────────────────────────────────────────
+// ─── 状态文件 ────────────────────────────────────────────────
 function readState(): ServerState | null {
   try {
     const data = fs.readFileSync(config.stateFile, 'utf-8');
@@ -76,27 +76,27 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
-// ─── Process Management ─────────────────────────────────────────
+// ─── 进程管理 ─────────────────────────────────────────
 async function killServer(pid: number): Promise<void> {
   if (!isProcessAlive(pid)) return;
 
   try { process.kill(pid, 'SIGTERM'); } catch { return; }
 
-  // Wait up to 2s for graceful shutdown
+  // 最多等待 2 秒以实现优雅关闭
   const deadline = Date.now() + 2000;
   while (Date.now() < deadline && isProcessAlive(pid)) {
     await Bun.sleep(100);
   }
 
-  // Force kill if still alive
+  // 如果仍在运行则强制终止
   if (isProcessAlive(pid)) {
     try { process.kill(pid, 'SIGKILL'); } catch {}
   }
 }
 
 /**
- * Clean up legacy /tmp/browse-server*.json files from before project-local state.
- * Verifies PID ownership before sending signals.
+ * 清理项目本地状态之前遗留的 /tmp/browse-server*.json 文件。
+ * 在发送信号前验证 PID 所有权。
  */
 function cleanupLegacyState(): void {
   try {
@@ -106,7 +106,7 @@ function cleanupLegacyState(): void {
       try {
         const data = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
         if (data.pid && isProcessAlive(data.pid)) {
-          // Verify this is actually a browse server before killing
+          // 在终止前验证这确实是 browse 服务器
           const check = Bun.spawnSync(['ps', '-p', String(data.pid), '-o', 'command='], {
             stdout: 'pipe', stderr: 'pipe', timeout: 2000,
           });
@@ -117,10 +117,10 @@ function cleanupLegacyState(): void {
         }
         fs.unlinkSync(fullPath);
       } catch {
-        // Best effort — skip files we can't parse or clean up
+        // 尽力而为 — 跳过无法解析或清理的文件
       }
     }
-    // Clean up legacy log files too
+    // 也清理遗留的日志文件
     const logFiles = fs.readdirSync('/tmp').filter(f =>
       f.startsWith('browse-console') || f.startsWith('browse-network') || f.startsWith('browse-dialog')
     );
@@ -128,27 +128,27 @@ function cleanupLegacyState(): void {
       try { fs.unlinkSync(`/tmp/${file}`); } catch {}
     }
   } catch {
-    // /tmp read failed — skip legacy cleanup
+    // /tmp 读取失败 — 跳过遗留清理
   }
 }
 
-// ─── Server Lifecycle ──────────────────────────────────────────
+// ─── 服务器生命周期 ──────────────────────────────────────────
 async function startServer(): Promise<ServerState> {
   ensureStateDir(config);
 
-  // Clean up stale state file
+  // 清理过期的状态文件
   try { fs.unlinkSync(config.stateFile); } catch {}
 
-  // Start server as detached background process
+  // 以分离的后台进程启动服务器
   const proc = Bun.spawn(['bun', 'run', SERVER_SCRIPT], {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, BROWSE_STATE_FILE: config.stateFile },
   });
 
-  // Don't hold the CLI open
+  // 不保持 CLI 打开
   proc.unref();
 
-  // Wait for state file to appear
+  // 等待状态文件出现
   const start = Date.now();
   while (Date.now() - start < MAX_START_WAIT) {
     const state = readState();
@@ -158,33 +158,33 @@ async function startServer(): Promise<ServerState> {
     await Bun.sleep(100);
   }
 
-  // If we get here, server didn't start in time
-  // Try to read stderr for error message
+  // 如果到了这里，服务器未能及时启动
+  // 尝试读取 stderr 获取错误信息
   const stderr = proc.stderr;
   if (stderr) {
     const reader = stderr.getReader();
     const { value } = await reader.read();
     if (value) {
       const errText = new TextDecoder().decode(value);
-      throw new Error(`Server failed to start:\n${errText}`);
+      throw new Error(`服务器启动失败:\n${errText}`);
     }
   }
-  throw new Error(`Server failed to start within ${MAX_START_WAIT / 1000}s`);
+  throw new Error(`服务器未能在 ${MAX_START_WAIT / 1000} 秒内启动`);
 }
 
 async function ensureServer(): Promise<ServerState> {
   const state = readState();
 
   if (state && isProcessAlive(state.pid)) {
-    // Check for binary version mismatch (auto-restart on update)
+    // 检查二进制版本不匹配（更新时自动重启）
     const currentVersion = readVersionHash();
     if (currentVersion && state.binaryVersion && currentVersion !== state.binaryVersion) {
-      console.error('[browse] Binary updated, restarting server...');
+      console.error('[browse] 二进制文件已更新，正在重启服务器...');
       await killServer(state.pid);
       return startServer();
     }
 
-    // Server appears alive — do a health check
+    // 服务器似乎正常运行 — 执行健康检查
     try {
       const resp = await fetch(`http://127.0.0.1:${state.port}/health`, {
         signal: AbortSignal.timeout(2000),
@@ -196,16 +196,16 @@ async function ensureServer(): Promise<ServerState> {
         }
       }
     } catch {
-      // Health check failed — server is dead or unhealthy
+      // 健康检查失败 — 服务器已死或不健康
     }
   }
 
-  // Need to (re)start
-  console.error('[browse] Starting server...');
+  // 需要（重新）启动
+  console.error('[browse] 正在启动服务器...');
   return startServer();
 }
 
-// ─── Command Dispatch ──────────────────────────────────────────
+// ─── 命令分发 ──────────────────────────────────────────
 async function sendCommand(state: ServerState, command: string, args: string[], retries = 0): Promise<void> {
   const body = JSON.stringify({ command, args });
 
@@ -221,13 +221,13 @@ async function sendCommand(state: ServerState, command: string, args: string[], 
     });
 
     if (resp.status === 401) {
-      // Token mismatch — server may have restarted
-      console.error('[browse] Auth failed — server may have restarted. Retrying...');
+      // 令牌不匹配 — 服务器可能已重启
+      console.error('[browse] 身份验证失败 — 服务器可能已重启。正在重试...');
       const newState = readState();
       if (newState && newState.token !== state.token) {
         return sendCommand(newState, command, args);
       }
-      throw new Error('Authentication failed');
+      throw new Error('身份验证失败');
     }
 
     const text = await resp.text();
@@ -236,7 +236,7 @@ async function sendCommand(state: ServerState, command: string, args: string[], 
       process.stdout.write(text);
       if (!text.endsWith('\n')) process.stdout.write('\n');
     } else {
-      // Try to parse as JSON error
+      // 尝试解析为 JSON 错误
       try {
         const err = JSON.parse(text);
         console.error(err.error || text);
@@ -248,13 +248,13 @@ async function sendCommand(state: ServerState, command: string, args: string[], 
     }
   } catch (err: any) {
     if (err.name === 'AbortError') {
-      console.error('[browse] Command timed out after 30s');
+      console.error('[browse] 命令在 30 秒后超时');
       process.exit(1);
     }
-    // Connection error — server may have crashed
+    // 连接错误 — 服务器可能已崩溃
     if (err.code === 'ECONNREFUSED' || err.code === 'ECONNRESET' || err.message?.includes('fetch failed')) {
-      if (retries >= 1) throw new Error('[browse] Server crashed twice in a row — aborting');
-      console.error('[browse] Server connection lost. Restarting...');
+      if (retries >= 1) throw new Error('[browse] 服务器连续崩溃两次 — 正在中止');
+      console.error('[browse] 服务器连接已丢失。正在重启...');
       const newState = await startServer();
       return sendCommand(newState, command, args, retries + 1);
     }
@@ -262,52 +262,52 @@ async function sendCommand(state: ServerState, command: string, args: string[], 
   }
 }
 
-// ─── Main ──────────────────────────────────────────────────────
+// ─── 主程序 ──────────────────────────────────────────────────────
 async function main() {
   const args = process.argv.slice(2);
 
   if (args.length === 0 || args[0] === '--help' || args[0] === '-h') {
-    console.log(`gstack browse — Fast headless browser for AI coding agents
+    console.log(`gstack browse — 面向 AI 编程智能体的快速无头浏览器
 
-Usage: browse <command> [args...]
+用法：browse <command> [args...]
 
-Navigation:     goto <url> | back | forward | reload | url
-Content:        text | html [sel] | links | forms | accessibility
-Interaction:    click <sel> | fill <sel> <val> | select <sel> <val>
-                hover <sel> | type <text> | press <key>
-                scroll [sel] | wait <sel|--networkidle|--load> | viewport <WxH>
-                upload <sel> <file1> [file2...]
-                cookie-import <json-file>
-                cookie-import-browser [browser] [--domain <d>]
-Inspection:     js <expr> | eval <file> | css <sel> <prop> | attrs <sel>
-                console [--clear|--errors] | network [--clear] | dialog [--clear]
-                cookies | storage [set <k> <v>] | perf
-                is <prop> <sel> (visible|hidden|enabled|disabled|checked|editable|focused)
-Visual:         screenshot [path] | pdf [path] | responsive [prefix]
-Snapshot:       snapshot [-i] [-c] [-d N] [-s sel] [-D] [-a] [-o path] [-C]
-                -D/--diff: diff against previous snapshot
-                -a/--annotate: annotated screenshot with ref labels
-                -C/--cursor-interactive: find non-ARIA clickable elements
-Compare:        diff <url1> <url2>
-Multi-step:     chain (reads JSON from stdin)
-Tabs:           tabs | tab <id> | newtab [url] | closetab [id]
-Server:         status | cookie <n>=<v> | header <n>:<v>
-                useragent <str> | stop | restart
-Dialogs:        dialog-accept [text] | dialog-dismiss
+导航：goto <url> | back | forward | reload | url
+内容：text | html [sel] | links | forms | accessibility
+交互：click <sel> | fill <sel> <val> | select <sel> <val>
+      hover <sel> | type <text> | press <key>
+      scroll [sel] | wait <sel|--networkidle|--load> | viewport <WxH>
+      upload <sel> <file1> [file2...]
+      cookie-import <json-file>
+      cookie-import-browser [browser] [--domain <d>]
+检查：js <expr> | eval <file> | css <sel> <prop> | attrs <sel>
+      console [--clear|--errors] | network [--clear] | dialog [--clear]
+      cookies | storage [set <k> <v>] | perf
+      is <prop> <sel> (visible|hidden|enabled|disabled|checked|editable|focused)
+视觉：screenshot [path] | pdf [path] | responsive [prefix]
+快照：snapshot [-i] [-c] [-d N] [-s sel] [-D] [-a] [-o path] [-C]
+      -D/--diff：与上一个快照对比
+      -a/--annotate：带引用标签的带注释截图
+      -C/--cursor-interactive：查找非 ARIA 可点击元素
+对比：diff <url1> <url2>
+多步：chain（从 stdin 读取 JSON）
+标签页：tabs | tab <id> | newtab [url] | closetab [id]
+服务器：status | cookie <n>=<v> | header <n>:<v>
+      useragent <str> | stop | restart
+对话框：dialog-accept [text] | dialog-dismiss
 
-Refs:           After 'snapshot', use @e1, @e2... as selectors:
-                click @e3 | fill @e4 "value" | hover @e1
-                @c refs from -C: click @c1`);
+引用：在 'snapshot' 之后，使用 @e1, @e2... 作为选择器：
+      click @e3 | fill @e4 "value" | hover @e1
+      来自 -C 的 @c 引用：click @c1`);
     process.exit(0);
   }
 
-  // One-time cleanup of legacy /tmp state files
+  // 一次性清理遗留的 /tmp 状态文件
   cleanupLegacyState();
 
   const command = args[0];
   const commandArgs = args.slice(1);
 
-  // Special case: chain reads from stdin
+  // 特殊情况：chain 从 stdin 读取
   if (command === 'chain' && commandArgs.length === 0) {
     const stdin = await Bun.stdin.text();
     commandArgs.push(stdin.trim());

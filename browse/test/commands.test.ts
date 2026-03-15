@@ -1,8 +1,8 @@
 /**
- * Integration tests for all browse commands
+ * 所有 browse 命令的集成测试
  *
- * Tests run against a local test server serving fixture HTML files.
- * A real browse server is started and commands are sent via the CLI HTTP interface.
+ * 测试针对提供 fixture HTML 文件的本地测试服务器运行。
+ * 启动真实的 browse 服务器，并通过 CLI HTTP 接口发送命令。
  */
 
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
@@ -30,13 +30,13 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  // Force kill browser instead of graceful close (avoids hang)
+  // 强制杀死浏览器而非优雅关闭（避免挂起）
   try { testServer.server.stop(); } catch {}
-  // bm.close() can hang — just let process exit handle it
+  // bm.close() 可能挂起 — 就让进程退出处理它
   setTimeout(() => process.exit(0), 500);
 });
 
-// ─── Navigation ─────────────────────────────────────────────────
+// ─── 导航 ─────────────────────────────────────────────────
 
 describe('Navigation', () => {
   test('goto navigates to URL', async () => {
@@ -67,7 +67,7 @@ describe('Navigation', () => {
   });
 });
 
-// ─── Content Extraction ─────────────────────────────────────────
+// ─── 内容提取 ─────────────────────────────────────────
 
 describe('Content extraction', () => {
   beforeAll(async () => {
@@ -125,7 +125,7 @@ describe('Content extraction', () => {
   });
 });
 
-// ─── JavaScript / CSS / Attrs ───────────────────────────────────
+// ─── JavaScript / CSS / 属性 ───────────────────────────────────
 
 describe('Inspection', () => {
   beforeAll(async () => {
@@ -164,7 +164,7 @@ describe('Inspection', () => {
   });
 });
 
-// ─── Interaction ────────────────────────────────────────────────
+// ─── 交互 ────────────────────────────────────────────────
 
 describe('Interaction', () => {
   test('fill + click works on form', async () => {

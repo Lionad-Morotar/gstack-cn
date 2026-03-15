@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
 /**
- * Generate SKILL.md files from .tmpl templates.
+ * 从 .tmpl 模板生成 SKILL.md 文件。
  *
- * Pipeline:
- *   read .tmpl → find {{PLACEHOLDERS}} → resolve from source → format → write .md
+ * 管道：
+ *   读取 .tmpl → 查找 {{PLACEHOLDERS}} → 从源解析 → 格式化 → 写入 .md
  *
- * Supports --dry-run: generate to memory, exit 1 if different from committed file.
- * Used by skill:check and CI freshness checks.
+ * 支持 --dry-run：生成到内存，如果与提交的文件不同则退出 1。
+ * 由 skill:check 和 CI 新鲜度检查使用。
  */
 
 import { COMMAND_DESCRIPTIONS } from '../browse/src/commands';
@@ -17,10 +17,10 @@ import * as path from 'path';
 const ROOT = path.resolve(import.meta.dir, '..');
 const DRY_RUN = process.argv.includes('--dry-run');
 
-// ─── Placeholder Resolvers ──────────────────────────────────
+// ─── 占位符解析器 ──────────────────────────────────
 
 function generateCommandReference(): string {
-  // Group commands by category
+  // 按类别对命令分组
   const groups = new Map<string, Array<{ command: string; description: string; usage?: string }>>();
   for (const [cmd, meta] of Object.entries(COMMAND_DESCRIPTIONS)) {
     const list = groups.get(meta.category) || [];
@@ -28,7 +28,7 @@ function generateCommandReference(): string {
     groups.set(meta.category, list);
   }
 
-  // Category display order
+  // 类别显示顺序
   const categoryOrder = [
     'Navigation', 'Reading', 'Interaction', 'Inspection',
     'Visual', 'Snapshot', 'Meta', 'Tabs', 'Server',
@@ -39,7 +39,7 @@ function generateCommandReference(): string {
     const commands = groups.get(category);
     if (!commands || commands.length === 0) continue;
 
-    // Sort alphabetically within category
+    // 在类别内按字母顺序排序
     commands.sort((a, b) => a.command.localeCompare(b.command));
 
     sections.push(`### ${category}`);
@@ -99,7 +99,7 @@ const RESOLVERS: Record<string, () => string> = {
   SNAPSHOT_FLAGS: generateSnapshotFlags,
 };
 
-// ─── Template Processing ────────────────────────────────────
+// ─── 模板处理 ────────────────────────────────────
 
 const GENERATED_HEADER = `<!-- AUTO-GENERATED from {{SOURCE}} — do not edit directly -->\n<!-- Regenerate: bun run gen:skill-docs -->\n`;
 
@@ -108,20 +108,20 @@ function processTemplate(tmplPath: string): { outputPath: string; content: strin
   const relTmplPath = path.relative(ROOT, tmplPath);
   const outputPath = tmplPath.replace(/\.tmpl$/, '');
 
-  // Replace placeholders
+  // 替换占位符
   let content = tmplContent.replace(/\{\{(\w+)\}\}/g, (match, name) => {
     const resolver = RESOLVERS[name];
     if (!resolver) throw new Error(`Unknown placeholder {{${name}}} in ${relTmplPath}`);
     return resolver();
   });
 
-  // Check for any remaining unresolved placeholders
+  // 检查任何剩余的未解析占位符
   const remaining = content.match(/\{\{(\w+)\}\}/g);
   if (remaining) {
     throw new Error(`Unresolved placeholders in ${relTmplPath}: ${remaining.join(', ')}`);
   }
 
-  // Prepend generated header (after frontmatter)
+  // 在 frontmatter 后添加生成的标题
   const header = GENERATED_HEADER.replace('{{SOURCE}}', path.basename(tmplPath));
   const fmEnd = content.indexOf('---', content.indexOf('---') + 3);
   if (fmEnd !== -1) {
@@ -134,7 +134,7 @@ function processTemplate(tmplPath: string): { outputPath: string; content: strin
   return { outputPath, content };
 }
 
-// ─── Main ───────────────────────────────────────────────────
+// ─── 主程序 ───────────────────────────────────────────────────
 
 function findTemplates(): string[] {
   const templates: string[] = [];

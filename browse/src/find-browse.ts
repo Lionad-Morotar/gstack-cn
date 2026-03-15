@@ -1,15 +1,15 @@
 /**
- * find-browse — locate the gstack browse binary.
+ * find-browse — 定位 gstack browse 二进制文件。
  *
- * Compiled to browse/dist/find-browse (standalone binary, no bun runtime needed).
- * Outputs the absolute path to the browse binary on stdout, or exits 1 if not found.
+ * 编译为 browse/dist/find-browse（独立二进制文件，无需 bun 运行时）。
+ * 将 browse 二进制文件的绝对路径输出到 stdout，若未找到则退出码为 1。
  */
 
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { homedir } from 'os';
 
-// ─── Binary Discovery ───────────────────────────────────────────
+// ─── 二进制文件发现 ───────────────────────────────────────────
 
 function getGitRoot(): string | null {
   try {
@@ -28,25 +28,25 @@ export function locateBinary(): string | null {
   const root = getGitRoot();
   const home = homedir();
 
-  // Workspace-local takes priority (for development)
+  // 工作区本地优先（用于开发）
   if (root) {
     const local = join(root, '.claude', 'skills', 'gstack', 'browse', 'dist', 'browse');
     if (existsSync(local)) return local;
   }
 
-  // Global fallback
+  // 全局回退
   const global = join(home, '.claude', 'skills', 'gstack', 'browse', 'dist', 'browse');
   if (existsSync(global)) return global;
 
   return null;
 }
 
-// ─── Main ───────────────────────────────────────────────────────
+// ─── 主函数 ───────────────────────────────────────────────────────
 
 function main() {
   const bin = locateBinary();
   if (!bin) {
-    process.stderr.write('ERROR: browse binary not found. Run: cd <skill-dir> && ./setup\n');
+    process.stderr.write('错误：未找到 browse 二进制文件。运行：cd <skill-dir> && ./setup\n');
     process.exit(1);
   }
 

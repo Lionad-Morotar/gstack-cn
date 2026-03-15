@@ -1,27 +1,27 @@
 /**
- * Snapshot command — accessibility tree with ref-based element selection
+ * Snapshot 命令 — 基于引用的元素选择的可访问性树
  *
- * Architecture (Locator map — no DOM mutation):
- *   1. page.locator(scope).ariaSnapshot() → YAML-like accessibility tree
- *   2. Parse tree, assign refs @e1, @e2, ...
- *   3. Build Playwright Locator for each ref (getByRole + nth)
- *   4. Store Map<string, Locator> on BrowserManager
- *   5. Return compact text output with refs prepended
+ * 架构（定位器映射 — 无 DOM 突变）：
+ *   1. page.locator(scope).ariaSnapshot() → YAML 风格的可访问性树
+ *   2. 解析树，分配引用 @e1, @e2, ...
+ *   3. 为每个引用构建 Playwright 定位器（getByRole + nth）
+ *   4. 在 BrowserManager 上存储 Map<string, Locator>
+ *   5. 返回带有前置引用的紧凑文本输出
  *
- * Extended features:
- *   --diff / -D:       Compare against last snapshot, return unified diff
- *   --annotate / -a:   Screenshot with overlay boxes at each @ref
- *   --output / -o:     Output path for annotated screenshot
- *   -C / --cursor-interactive: Scan for cursor:pointer/onclick/tabindex elements
+ * 扩展功能：
+ *   --diff / -D:       与上一个快照比较，返回统一差异
+ *   --annotate / -a:   在每个 @ref 位置叠加框的截图
+ *   --output / -o:     带标注截图的输出路径
+ *   -C / --cursor-interactive: 扫描 cursor:pointer/onclick/tabindex 元素
  *
- * Later: "click @e3" → look up Locator → locator.click()
+ * 后续："click @e3" → 查找定位器 → locator.click()
  */
 
 import type { Page, Locator } from 'playwright';
 import type { BrowserManager } from './browser-manager';
 import * as Diff from 'diff';
 
-// Roles considered "interactive" for the -i flag
+// 被 -i 标志视为“交互式”的角色
 const INTERACTIVE_ROLES = new Set([
   'button', 'link', 'textbox', 'checkbox', 'radio', 'combobox',
   'listbox', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
@@ -30,22 +30,22 @@ const INTERACTIVE_ROLES = new Set([
 ]);
 
 interface SnapshotOptions {
-  interactive?: boolean;       // -i: only interactive elements
-  compact?: boolean;           // -c: remove empty structural elements
-  depth?: number;              // -d N: limit tree depth
-  selector?: string;           // -s SEL: scope to CSS selector
-  diff?: boolean;              // -D / --diff: diff against last snapshot
-  annotate?: boolean;          // -a / --annotate: annotated screenshot
-  outputPath?: string;         // -o / --output: path for annotated screenshot
-  cursorInteractive?: boolean; // -C / --cursor-interactive: scan cursor:pointer etc.
+  interactive?: boolean;       // -i: 仅交互式元素
+  compact?: boolean;           // -c: 移除空结构元素
+  depth?: number;              // -d N: 限制树深度
+  selector?: string;           // -s SEL: 范围限定为 CSS 选择器
+  diff?: boolean;              // -D / --diff: 与上一个快照比较差异
+  annotate?: boolean;          // -a / --annotate: 带标注的截图
+  outputPath?: string;         // -o / --output: 带标注截图的路径
+  cursorInteractive?: boolean; // -C / --cursor-interactive: 扫描 cursor:pointer 等
 }
 
 /**
- * Snapshot flag metadata — single source of truth for CLI parsing and doc generation.
+ * Snapshot 标志元数据 — CLI 解析和文档生成的单一事实来源。
  *
- * Imported by:
- *   - gen-skill-docs.ts (generates {{SNAPSHOT_FLAGS}} tables)
- *   - skill-parser.ts (validates flags in SKILL.md examples)
+ * 被以下文件导入：
+ *   - gen-skill-docs.ts（生成 {{SNAPSHOT_FLAGS}} 表格）
+ *   - skill-parser.ts（验证 SKILL.md 示例中的标志）
  */
 export const SNAPSHOT_FLAGS: Array<{
   short: string;
@@ -55,39 +55,39 @@ export const SNAPSHOT_FLAGS: Array<{
   valueHint?: string;
   optionKey: keyof SnapshotOptions;
 }> = [
-  { short: '-i', long: '--interactive', description: 'Interactive elements only (buttons, links, inputs) with @e refs', optionKey: 'interactive' },
-  { short: '-c', long: '--compact', description: 'Compact (no empty structural nodes)', optionKey: 'compact' },
-  { short: '-d', long: '--depth', description: 'Limit tree depth (0 = root only, default: unlimited)', takesValue: true, valueHint: '<N>', optionKey: 'depth' },
-  { short: '-s', long: '--selector', description: 'Scope to CSS selector', takesValue: true, valueHint: '<sel>', optionKey: 'selector' },
-  { short: '-D', long: '--diff', description: 'Unified diff against previous snapshot (first call stores baseline)', optionKey: 'diff' },
-  { short: '-a', long: '--annotate', description: 'Annotated screenshot with red overlay boxes and ref labels', optionKey: 'annotate' },
-  { short: '-o', long: '--output', description: 'Output path for annotated screenshot (default: /tmp/browse-annotated.png)', takesValue: true, valueHint: '<path>', optionKey: 'outputPath' },
-  { short: '-C', long: '--cursor-interactive', description: 'Cursor-interactive elements (@c refs — divs with pointer, onclick)', optionKey: 'cursorInteractive' },
+  { short: '-i', long: '--interactive', description: '仅交互式元素（按钮、链接、输入框），带 @e 引用', optionKey: 'interactive' },
+  { short: '-c', long: '--compact', description: '紧凑模式（无空结构节点）', optionKey: 'compact' },
+  { short: '-d', long: '--depth', description: '限制树深度（0 = 仅根节点，默认：无限制）', takesValue: true, valueHint: '<N>', optionKey: 'depth' },
+  { short: '-s', long: '--selector', description: '范围限定为 CSS 选择器', takesValue: true, valueHint: '<sel>', optionKey: 'selector' },
+  { short: '-D', long: '--diff', description: '与上一个快照的统一差异（首次调用存储基线）', optionKey: 'diff' },
+  { short: '-a', long: '--annotate', description: '带红色叠加框和引用标签的标注截图', optionKey: 'annotate' },
+  { short: '-o', long: '--output', description: '带标注截图的输出路径（默认：/tmp/browse-annotated.png）', takesValue: true, valueHint: '<path>', optionKey: 'outputPath' },
+  { short: '-C', long: '--cursor-interactive', description: '光标交互式元素（@c 引用 — 带 pointer、onclick 的 div）', optionKey: 'cursorInteractive' },
 ];
 
 interface ParsedNode {
   indent: number;
   role: string;
   name: string | null;
-  props: string;      // e.g., "[level=1]"
-  children: string;   // inline text content after ":"
+  props: string;      // 例如，"[level=1]"
+  children: string;   // 冒号后的内联文本内容
   rawLine: string;
 }
 
 /**
- * Parse CLI args into SnapshotOptions — driven by SNAPSHOT_FLAGS metadata.
+ * 将 CLI 参数解析为 SnapshotOptions — 由 SNAPSHOT_FLAGS 元数据驱动。
  */
 export function parseSnapshotArgs(args: string[]): SnapshotOptions {
   const opts: SnapshotOptions = {};
   for (let i = 0; i < args.length; i++) {
     const flag = SNAPSHOT_FLAGS.find(f => f.short === args[i] || f.long === args[i]);
-    if (!flag) throw new Error(`Unknown snapshot flag: ${args[i]}`);
+    if (!flag) throw new Error(`未知的 snapshot 标志：${args[i]}`);
     if (flag.takesValue) {
       const value = args[++i];
-      if (!value) throw new Error(`Usage: snapshot ${flag.short} <value>`);
+      if (!value) throw new Error(`用法：snapshot ${flag.short} <value>`);
       if (flag.optionKey === 'depth') {
         (opts as any)[flag.optionKey] = parseInt(value, 10);
-        if (isNaN(opts.depth!)) throw new Error('Usage: snapshot -d <number>');
+        if (isNaN(opts.depth!)) throw new Error('用法：snapshot -d <number>');
       } else {
         (opts as any)[flag.optionKey] = value;
       }
@@ -99,9 +99,9 @@ export function parseSnapshotArgs(args: string[]): SnapshotOptions {
 }
 
 /**
- * Parse one line of ariaSnapshot output.
+ * 解析 ariaSnapshot 输出的一行。
  *
- * Format examples:
+ * 格式示例：
  *   - heading "Test" [level=1]
  *   - link "Link A":
  *     - /url: /a
@@ -110,10 +110,10 @@ export function parseSnapshotArgs(args: string[]): SnapshotOptions {
  *   - combobox "Role":
  */
 function parseLine(line: string): ParsedNode | null {
-  // Match: (indent)(- )(role)( "name")?( [props])?(: inline)?
+  // 匹配：(缩进)(- )(角色)( "名称")?( [属性])?(: 内联)?
   const match = line.match(/^(\s*)-\s+(\w+)(?:\s+"([^"]*)")?(?:\s+(\[.*?\]))?\s*(?::\s*(.*))?$/);
   if (!match) {
-    // Skip metadata lines like "- /url: /a"
+    // 跳过元数据行，例如 "- /url: /a"
     return null;
   }
   return {
@@ -127,7 +127,7 @@ function parseLine(line: string): ParsedNode | null {
 }
 
 /**
- * Take an accessibility snapshot and build the ref map.
+ * 获取可访问性快照并构建引用映射。
  */
 export async function handleSnapshot(
   args: string[],
@@ -136,12 +136,12 @@ export async function handleSnapshot(
   const opts = parseSnapshotArgs(args);
   const page = bm.getPage();
 
-  // Get accessibility tree via ariaSnapshot
+  // 通过 ariaSnapshot 获取可访问性树
   let rootLocator: Locator;
   if (opts.selector) {
     rootLocator = page.locator(opts.selector);
     const count = await rootLocator.count();
-    if (count === 0) throw new Error(`Selector not found: ${opts.selector}`);
+    if (count === 0) throw new Error(`选择器未找到：${opts.selector}`);
   } else {
     rootLocator = page.locator('body');
   }
@@ -149,20 +149,20 @@ export async function handleSnapshot(
   const ariaText = await rootLocator.ariaSnapshot();
   if (!ariaText || ariaText.trim().length === 0) {
     bm.setRefMap(new Map());
-    return '(no accessible elements found)';
+    return '(未找到可访问元素)';
   }
 
-  // Parse the ariaSnapshot output
+  // 解析 ariaSnapshot 输出
   const lines = ariaText.split('\n');
   const refMap = new Map<string, Locator>();
   const output: string[] = [];
   let refCounter = 1;
 
-  // Track role+name occurrences for nth() disambiguation
+  // 跟踪角色+名称出现次数以进行 nth() 消歧
   const roleNameCounts = new Map<string, number>();
   const roleNameSeen = new Map<string, number>();
 
-  // First pass: count role+name pairs for disambiguation
+  // 第一遍：统计角色+名称对以进行消歧
   for (const line of lines) {
     const node = parseLine(line);
     if (!node) continue;
@@ -170,7 +170,7 @@ export async function handleSnapshot(
     roleNameCounts.set(key, (roleNameCounts.get(key) || 0) + 1);
   }
 
-  // Second pass: assign refs and build locators
+  // 第二遍：分配引用并构建定位器
   for (const line of lines) {
     const node = parseLine(line);
     if (!node) continue;
@@ -178,25 +178,25 @@ export async function handleSnapshot(
     const depth = Math.floor(node.indent / 2);
     const isInteractive = INTERACTIVE_ROLES.has(node.role);
 
-    // Depth filter
+    // 深度过滤
     if (opts.depth !== undefined && depth > opts.depth) continue;
 
-    // Interactive filter: skip non-interactive but still count for locator indices
+    // 交互式过滤：跳过非交互式但仍为定位器索引计数
     if (opts.interactive && !isInteractive) {
-      // Still track for nth() counts
+      // 仍为 nth() 计数进行跟踪
       const key = `${node.role}:${node.name || ''}`;
       roleNameSeen.set(key, (roleNameSeen.get(key) || 0) + 1);
       continue;
     }
 
-    // Compact filter: skip elements with no name and no inline content that aren't interactive
+    // 紧凑过滤：跳过没有名称且没有内联内容的非交互式元素
     if (opts.compact && !isInteractive && !node.name && !node.children) continue;
 
-    // Assign ref
+    // 分配引用
     const ref = `e${refCounter++}`;
     const indent = '  '.repeat(depth);
 
-    // Build Playwright locator
+    // 构建 Playwright 定位器
     const key = `${node.role}:${node.name || ''}`;
     const seenIndex = roleNameSeen.get(key) || 0;
     roleNameSeen.set(key, seenIndex + 1);
@@ -213,14 +213,14 @@ export async function handleSnapshot(
       });
     }
 
-    // Disambiguate with nth() if multiple elements share role+name
+    // 如果多个元素共享角色+名称，使用 nth() 消歧
     if (totalCount > 1) {
       locator = locator.nth(seenIndex);
     }
 
     refMap.set(ref, locator);
 
-    // Format output line
+    // 格式化输出行
     let outputLine = `${indent}@${ref} [${node.role}]`;
     if (node.name) outputLine += ` "${node.name}"`;
     if (node.props) outputLine += ` ${node.props}`;
@@ -229,7 +229,7 @@ export async function handleSnapshot(
     output.push(outputLine);
   }
 
-  // ─── Cursor-interactive scan (-C) ─────────────────────────
+  // ─── 光标交互式扫描 (-C) ─────────────────────────
   if (opts.cursorInteractive) {
     try {
       const cursorElements = await page.evaluate(() => {
@@ -241,9 +241,9 @@ export async function handleSnapshot(
         const allElements = document.querySelectorAll('*');
 
         for (const el of allElements) {
-          // Skip standard interactive elements (already in ARIA tree)
+          // 跳过标准交互式元素（已在 ARIA 树中）
           if (STANDARD_INTERACTIVE.has(el.tagName)) continue;
-          // Skip hidden elements
+          // 跳过隐藏元素
           if (!(el as HTMLElement).offsetParent && el.tagName !== 'BODY') continue;
 
           const style = getComputedStyle(el);
@@ -253,10 +253,10 @@ export async function handleSnapshot(
           const hasRole = el.hasAttribute('role');
 
           if (!hasCursorPointer && !hasOnclick && !hasTabindex) continue;
-          // Skip if it has an ARIA role (likely already captured)
+          // 如果有 ARIA 角色则跳过（可能已被捕获）
           if (hasRole) continue;
 
-          // Build deterministic nth-child CSS path
+          // 构建确定性的 nth-child CSS 路径
           const parts: string[] = [];
           let current: Element | null = el;
           while (current && current !== document.documentElement) {
@@ -282,7 +282,7 @@ export async function handleSnapshot(
 
       if (cursorElements.length > 0) {
         output.push('');
-        output.push('── cursor-interactive (not in ARIA tree) ──');
+        output.push('── 光标交互式（不在 ARIA 树中）──');
         let cRefCounter = 1;
         for (const elem of cursorElements) {
           const ref = `c${cRefCounter++}`;
@@ -293,30 +293,30 @@ export async function handleSnapshot(
       }
     } catch {
       output.push('');
-      output.push('(cursor scan failed — CSP restriction)');
+      output.push('(光标扫描失败 — CSP 限制)');
     }
   }
 
-  // Store ref map on BrowserManager
+  // 在 BrowserManager 上存储引用映射
   bm.setRefMap(refMap);
 
   if (output.length === 0) {
-    return '(no interactive elements found)';
+    return '(未找到交互式元素)';
   }
 
   const snapshotText = output.join('\n');
 
-  // ─── Annotated screenshot (-a) ────────────────────────────
+  // ─── 带标注截图 (-a) ────────────────────────────
   if (opts.annotate) {
     const screenshotPath = opts.outputPath || '/tmp/browse-annotated.png';
-    // Validate output path (consistent with screenshot/pdf/responsive)
+    // 验证输出路径（与 screenshot/pdf/responsive 一致）
     const resolvedPath = require('path').resolve(screenshotPath);
     const safeDirs = ['/tmp', process.cwd()];
     if (!safeDirs.some((dir: string) => resolvedPath === dir || resolvedPath.startsWith(dir + '/'))) {
-      throw new Error(`Path must be within: ${safeDirs.join(', ')}`);
+      throw new Error(`路径必须位于：${safeDirs.join(', ')}`);
     }
     try {
-      // Inject overlay divs at each ref's bounding box
+      // 在每个引用的边界框注入叠加 div
       const boxes: Array<{ ref: string; box: { x: number; y: number; width: number; height: number } }> = [];
       for (const [ref, locator] of refMap) {
         try {
@@ -325,7 +325,7 @@ export async function handleSnapshot(
             boxes.push({ ref: `@${ref}`, box });
           }
         } catch {
-          // Element may be offscreen or hidden — skip
+          // 元素可能在屏幕外或隐藏 — 跳过
         }
       }
 
@@ -350,15 +350,15 @@ export async function handleSnapshot(
 
       await page.screenshot({ path: screenshotPath, fullPage: true });
 
-      // Always remove overlays
+      // 始终移除叠加层
       await page.evaluate(() => {
         document.querySelectorAll('.__browse_annotation__').forEach(el => el.remove());
       });
 
       output.push('');
-      output.push(`[annotated screenshot: ${screenshotPath}]`);
+      output.push(`[带标注截图：${screenshotPath}]`);
     } catch {
-      // Remove overlays even on screenshot failure
+      // 即使截图失败也移除叠加层
       try {
         await page.evaluate(() => {
           document.querySelectorAll('.__browse_annotation__').forEach(el => el.remove());
@@ -367,16 +367,16 @@ export async function handleSnapshot(
     }
   }
 
-  // ─── Diff mode (-D) ───────────────────────────────────────
+  // ─── 差异模式 (-D) ───────────────────────────────────────
   if (opts.diff) {
     const lastSnapshot = bm.getLastSnapshot();
     if (!lastSnapshot) {
       bm.setLastSnapshot(snapshotText);
-      return snapshotText + '\n\n(no previous snapshot to diff against — this snapshot stored as baseline)';
+      return snapshotText + '\n\n(没有可比较的上一个快照 — 此快照已存储为基线)';
     }
 
     const changes = Diff.diffLines(lastSnapshot, snapshotText);
-    const diffOutput: string[] = ['--- previous snapshot', '+++ current snapshot', ''];
+    const diffOutput: string[] = ['--- 上一个快照', '+++ 当前快照', ''];
 
     for (const part of changes) {
       const prefix = part.added ? '+' : part.removed ? '-' : ' ';
@@ -390,7 +390,7 @@ export async function handleSnapshot(
     return diffOutput.join('\n');
   }
 
-  // Store for future diffs
+  // 为未来的差异存储
   bm.setLastSnapshot(snapshotText);
 
   return output.join('\n');

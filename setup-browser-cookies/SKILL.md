@@ -2,38 +2,36 @@
 name: setup-browser-cookies
 version: 1.0.0
 description: |
-  Import cookies from your real browser (Comet, Chrome, Arc, Brave, Edge) into the
-  headless browse session. Opens an interactive picker UI where you select which
-  cookie domains to import. Use before QA testing authenticated pages.
+  将真实浏览器（Comet、Chrome、Arc、Brave、Edge）中的 Cookie 导入到无头浏览会话中。打开交互式选择器 UI，你可以在其中选择要导入的 Cookie 域。在 QA 测试已认证页面之前使用。
 allowed-tools:
   - Bash
   - Read
   - AskUserQuestion
 ---
 
-## Update Check (run first)
+## 更新检查（先运行）
 
 ```bash
 _UPD=$(~/.claude/skills/gstack/bin/gstack-update-check 2>/dev/null || .claude/skills/gstack/bin/gstack-update-check 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD"
 ```
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` and follow the "Inline upgrade flow" (AskUserQuestion → upgrade if yes, `touch ~/.gstack/last-update-check` if no). If `JUST_UPGRADED <from> <to>`: tell user "Running gstack v{to} (just updated!)" and continue.
+如果输出显示 `UPGRADE_AVAILABLE <old> <new>`：读取 `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` 并按照"内联升级流程"操作（AskUserQuestion → 同意则升级，不同意则 `touch ~/.gstack/last-update-check`）。如果是 `JUST_UPGRADED <from> <to>`：告诉用户"Running gstack v{to} (just updated!)"并继续。
 
-# Setup Browser Cookies
+# 设置浏览器 Cookie
 
-Import logged-in sessions from your real Chromium browser into the headless browse session.
+将已登录会话从真实的 Chromium 浏览器导入到无头浏览会话中。
 
-## How it works
+## 工作原理
 
-1. Find the browse binary
-2. Run `cookie-import-browser` to detect installed browsers and open the picker UI
-3. User selects which cookie domains to import in their browser
-4. Cookies are decrypted and loaded into the Playwright session
+1. 找到 browse 二进制文件
+2. 运行 `cookie-import-browser` 检测已安装的浏览器并打开选择器 UI
+3. 用户在浏览器中选择要导入的 Cookie 域
+4. Cookie 被解密并加载到 Playwright 会话中
 
-## Steps
+## 步骤
 
-### 1. Find the browse binary
+### 1. 找到 browse 二进制文件
 
 ```bash
 B=$(browse/bin/find-browse 2>/dev/null || ~/.claude/skills/gstack/browse/bin/find-browse 2>/dev/null)
@@ -44,49 +42,48 @@ else
 fi
 ```
 
-If `NEEDS_SETUP`:
-1. Tell the user: "gstack browse needs a one-time build (~10 seconds). OK to proceed?" Then STOP and wait.
-2. Run: `cd <SKILL_DIR> && ./setup`
-3. If `bun` is not installed: `curl -fsSL https://bun.sh/install | bash`
+如果是 `NEEDS_SETUP`：
+1. 告诉用户："gstack browse needs a one-time build (~10 seconds). OK to proceed?" 然后停止并等待。
+2. 运行：`cd <SKILL_DIR> && ./setup`
+3. 如果未安装 `bun`：`curl -fsSL https://bun.sh/install | bash`
 
-### 2. Open the cookie picker
+### 2. 打开 Cookie 选择器
 
 ```bash
 $B cookie-import-browser
 ```
 
-This auto-detects installed Chromium browsers (Comet, Chrome, Arc, Brave, Edge) and opens
-an interactive picker UI in your default browser where you can:
-- Switch between installed browsers
-- Search domains
-- Click "+" to import a domain's cookies
-- Click trash to remove imported cookies
+这会自动检测已安装的 Chromium 浏览器（Comet、Chrome、Arc、Brave、Edge），并在默认浏览器中打开一个交互式选择器 UI，你可以：
+- 在已安装的浏览器之间切换
+- 搜索域
+- 点击"+"导入某个域的 Cookie
+- 点击垃圾桶删除已导入的 Cookie
 
-Tell the user: **"Cookie picker opened — select the domains you want to import in your browser, then tell me when you're done."**
+告诉用户：**"Cookie picker opened — select the domains you want to import in your browser, then tell me when you're done."**
 
-### 3. Direct import (alternative)
+### 3. 直接导入（替代方案）
 
-If the user specifies a domain directly (e.g., `/setup-browser-cookies github.com`), skip the UI:
+如果用户直接指定了域（例如，`/setup-browser-cookies github.com`），跳过 UI：
 
 ```bash
 $B cookie-import-browser comet --domain github.com
 ```
 
-Replace `comet` with the appropriate browser if specified.
+如果指定了浏览器，请将 `comet` 替换为相应的浏览器。
 
-### 4. Verify
+### 4. 验证
 
-After the user confirms they're done:
+用户确认完成后：
 
 ```bash
 $B cookies
 ```
 
-Show the user a summary of imported cookies (domain counts).
+向用户显示已导入 Cookie 的摘要（按域统计）。
 
-## Notes
+## 注意事项
 
-- First import per browser may trigger a macOS Keychain dialog — click "Allow" / "Always Allow"
-- Cookie picker is served on the same port as the browse server (no extra process)
-- Only domain names and cookie counts are shown in the UI — no cookie values are exposed
-- The browse session persists cookies between commands, so imported cookies work immediately
+- 每个浏览器的首次导入可能会触发 macOS 钥匙串对话框 — 点击"Allow" / "Always Allow"
+- Cookie 选择器与 browse 服务器在同一端口上提供服务（无需额外进程）
+- UI 中仅显示域名和 Cookie 数量 — 不暴露 Cookie 值
+- browse 会话在命令之间保留 Cookie，因此导入的 Cookie 立即可用

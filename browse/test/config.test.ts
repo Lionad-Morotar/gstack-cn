@@ -46,7 +46,7 @@ describe('config', () => {
       expect(fs.existsSync(config.stateDir)).toBe(false);
       ensureStateDir(config);
       expect(fs.existsSync(config.stateDir)).toBe(true);
-      // Cleanup
+      // 清理
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
 
@@ -55,9 +55,9 @@ describe('config', () => {
       const stateDir = path.join(tmpDir, '.gstack');
       fs.mkdirSync(stateDir, { recursive: true });
       const config = resolveConfig({ BROWSE_STATE_FILE: path.join(stateDir, 'browse.json') });
-      ensureStateDir(config); // should not throw
+      ensureStateDir(config); // 不应抛出异常
       expect(fs.existsSync(config.stateDir)).toBe(true);
-      // Cleanup
+      // 清理
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
   });
@@ -82,7 +82,7 @@ describe('config', () => {
 });
 
 describe('resolveServerScript', () => {
-  // Import the function from cli.ts
+  // 从 cli.ts 导入函数
   const { resolveServerScript } = require('../src/cli');
 
   test('uses BROWSE_SERVER_SCRIPT env when set', () => {
@@ -118,7 +118,7 @@ describe('version mismatch detection', () => {
   test('no mismatch when either version is null', () => {
     const currentVersion: string | null = null;
     const stateVersion: string | undefined = 'abc123';
-    // Version mismatch only triggers when both are present
+    // 只有当两者都存在时才会触发版本不匹配
     const shouldRestart = currentVersion !== null && stateVersion !== undefined && currentVersion !== stateVersion;
     expect(shouldRestart).toBe(false);
   });

@@ -1,13 +1,12 @@
 /**
- * SKILL.md parser and validator.
+ * SKILL.md 解析器和验证器。
  *
- * Extracts $B commands from code blocks, validates them against
- * the command registry and snapshot flags.
+ * 从代码块中提取 $B 命令，根据命令注册表和快照标志验证它们。
  *
- * Used by:
- *   - test/skill-validation.test.ts (Tier 1 static tests)
- *   - scripts/skill-check.ts (health summary)
- *   - scripts/dev-skill.ts (watch mode)
+ * 使用者：
+ *   - test/skill-validation.test.ts（第 1 层静态测试）
+ *   - scripts/skill-check.ts（健康摘要）
+ *   - scripts/dev-skill.ts（监听模式）
  */
 
 import { ALL_COMMANDS } from '../../browse/src/commands';
@@ -29,7 +28,7 @@ export interface ValidationResult {
 }
 
 /**
- * Extract all $B invocations from bash code blocks in a SKILL.md file.
+ * 从 SKILL.md 文件中的 bash 代码块提取所有 $B 调用。
  */
 export function extractBrowseCommands(skillPath: string): BrowseCommand[] {
   const content = fs.readFileSync(skillPath, 'utf-8');
@@ -55,7 +54,7 @@ export function extractBrowseCommands(skillPath: string): BrowseCommand[] {
     if (!inBashBlock) continue;
 
     // Match lines with $B command invocations
-    // Handle multiple $B commands on one line (e.g., "$B click @e3       $B fill @e4 "value"")
+    // Handle multiple $B commands on one line (e.g., "$B click @e3       $B fill @e4 \"value\"")
     const matches = line.matchAll(/\$B\s+(\S+)(?:\s+([^\$]*))?/g);
     for (const match of matches) {
       const command = match[1];
@@ -94,7 +93,7 @@ export function extractBrowseCommands(skillPath: string): BrowseCommand[] {
 }
 
 /**
- * Extract and validate all $B commands in a SKILL.md file.
+ * 提取并验证 SKILL.md 文件中的所有 $B 命令。
  */
 export function validateSkill(skillPath: string): ValidationResult {
   const commands = extractBrowseCommands(skillPath);

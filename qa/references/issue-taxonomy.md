@@ -1,85 +1,85 @@
-# QA Issue Taxonomy
+# QA Issue 分类
 
-## Severity Levels
+## 严重程度级别
 
-| Severity | Definition | Examples |
+| 严重程度 | 定义 | 示例 |
 |----------|------------|----------|
-| **critical** | Blocks a core workflow, causes data loss, or crashes the app | Form submit causes error page, checkout flow broken, data deleted without confirmation |
-| **high** | Major feature broken or unusable, no workaround | Search returns wrong results, file upload silently fails, auth redirect loop |
-| **medium** | Feature works but with noticeable problems, workaround exists | Slow page load (>5s), form validation missing but submit still works, layout broken on mobile only |
-| **low** | Minor cosmetic or polish issue | Typo in footer, 1px alignment issue, hover state inconsistent |
+| **critical（关键）** | 阻塞核心工作流，导致数据丢失，或使应用崩溃 | 表单提交导致错误页面，结账流程损坏，未经确认删除数据 |
+| **high（高）** | 主要功能损坏或无法使用，无解决方法 | 搜索返回错误结果，文件上传静默失败，身份验证重定向循环 |
+| **medium（中）** | 功能可用但有明显问题，存在解决方法 | 页面加载缓慢（>5 秒），表单验证缺失但提交仍然有效，仅在移动设备上布局损坏 |
+| **low（低）** | 轻微的外观或打磨问题 | 页脚中的拼写错误，1 像素对齐问题，悬停状态不一致 |
 
-## Categories
+## 类别
 
-### 1. Visual/UI
-- Layout breaks (overlapping elements, clipped text, horizontal scrollbar)
-- Broken or missing images
-- Incorrect z-index (elements appearing behind others)
-- Font/color inconsistencies
-- Animation glitches (jank, incomplete transitions)
-- Alignment issues (off-grid, uneven spacing)
-- Dark mode / theme issues
+### 1. 视觉/UI
+- 布局损坏（元素重叠、文本被裁剪、水平滚动条）
+- 图像损坏或缺失
+- z-index 不正确（元素出现在其他元素后面）
+- 字体/颜色不一致
+- 动画故障（卡顿、过渡不完整）
+- 对齐问题（偏离网格、间距不均匀）
+- 深色模式 / 主题问题
 
-### 2. Functional
-- Broken links (404, wrong destination)
-- Dead buttons (click does nothing)
-- Form validation (missing, wrong, bypassed)
-- Incorrect redirects
-- State not persisting (data lost on refresh, back button)
-- Race conditions (double-submit, stale data)
-- Search returning wrong or no results
+### 2. 功能
+- 链接损坏（404、错误目的地）
+- 按钮失效（点击无反应）
+- 表单验证（缺失、错误、被绕过）
+- 重定向不正确
+- 状态未持久化（刷新、后退按钮时数据丢失）
+- 竞态条件（重复提交、陈旧数据）
+- 搜索返回错误或无结果
 
 ### 3. UX
-- Confusing navigation (no breadcrumbs, dead ends)
-- Missing loading indicators (user doesn't know something is happening)
-- Slow interactions (>500ms with no feedback)
-- Unclear error messages ("Something went wrong" with no detail)
-- No confirmation before destructive actions
-- Inconsistent interaction patterns across pages
-- Dead ends (no way back, no next action)
+- 导航令人困惑（无面包屑、死胡同）
+- 缺少加载指示器（用户不知道正在发生什么）
+- 交互缓慢（>500ms 无反馈）
+- 错误消息不清晰（"出了问题"无细节）
+- 破坏性操作前无确认
+- 页面间交互模式不一致
+- 死胡同（无法返回，无下一步操作）
 
-### 4. Content
-- Typos and grammar errors
-- Outdated or incorrect text
-- Placeholder / lorem ipsum text left in
-- Truncated text (cut off without ellipsis or "more")
-- Wrong labels on buttons or form fields
-- Missing or unhelpful empty states
+### 4. 内容
+- 拼写和语法错误
+- 文本过时或不正确
+- 占位符 / lorem ipsum 文本遗留
+- 文本被截断（无省略号或"更多"被切断）
+- 按钮或表单字段上的标签错误
+- 空状态缺失或无帮助
 
-### 5. Performance
-- Slow page loads (>3 seconds)
-- Janky scrolling (dropped frames)
-- Layout shifts (content jumping after load)
-- Excessive network requests (>50 on a single page)
-- Large unoptimized images
-- Blocking JavaScript (page unresponsive during load)
+### 5. 性能
+- 页面加载缓慢（>3 秒）
+- 滚动卡顿（丢帧）
+- 布局偏移（加载后内容跳动）
+- 网络请求过多（单个页面上 >50 个）
+- 大型未优化图像
+- JavaScript 阻塞（加载期间页面无响应）
 
-### 6. Console/Errors
-- JavaScript exceptions (uncaught errors)
-- Failed network requests (4xx, 5xx)
-- Deprecation warnings (upcoming breakage)
-- CORS errors
-- Mixed content warnings (HTTP resources on HTTPS)
-- CSP violations
+### 6. 控制台/错误
+- JavaScript 异常（未捕获错误）
+- 网络请求失败（4xx、5xx）
+- 弃用警告（即将发生的损坏）
+- CORS 错误
+- 混合内容警告（HTTPS 上的 HTTP 资源）
+- CSP 违规
 
-### 7. Accessibility
-- Missing alt text on images
-- Unlabeled form inputs
-- Keyboard navigation broken (can't tab to elements)
-- Focus traps (can't escape a modal or dropdown)
-- Missing or incorrect ARIA attributes
-- Insufficient color contrast
-- Content not reachable by screen reader
+### 7. 可访问性
+- 图像缺少 alt 文本
+- 表单输入未标记
+- 键盘导航损坏（无法 tab 到元素）
+- 焦点陷阱（无法退出模态框或下拉菜单）
+- ARIA 属性缺失或不正确
+- 颜色对比度不足
+- 屏幕阅读器无法访问内容
 
-## Per-Page Exploration Checklist
+## 每页探索清单
 
-For each page visited during a QA session:
+在 QA 会话期间访问的每个页面：
 
-1. **Visual scan** — Take annotated screenshot (`snapshot -i -a -o`). Look for layout issues, broken images, alignment.
-2. **Interactive elements** — Click every button, link, and control. Does each do what it says?
-3. **Forms** — Fill and submit. Test empty submission, invalid data, edge cases (long text, special characters).
-4. **Navigation** — Check all paths in/out. Breadcrumbs, back button, deep links, mobile menu.
-5. **States** — Check empty state, loading state, error state, full/overflow state.
-6. **Console** — Run `console --errors` after interactions. Any new JS errors or failed requests?
-7. **Responsiveness** — If relevant, check mobile and tablet viewports.
-8. **Auth boundaries** — What happens when logged out? Different user roles?
+1. **视觉扫描** — 拍摄带注释的屏幕截图（`snapshot -i -a -o`）。查找布局问题、损坏的图像、对齐问题。
+2. **交互元素** — 点击每个按钮、链接和控件。每个都按它说的做吗？
+3. **表单** — 填写并提交。测试空提交、无效数据、边界情况（长文本、特殊字符）。
+4. **导航** — 检查所有进出路径。面包屑、后退按钮、深层链接、移动菜单。
+5. **状态** — 检查空状态、加载状态、错误状态、满/溢出状态。
+6. **控制台** — 交互后运行 `console --errors`。有任何新的 JS 错误或失败的请求吗？
+7. **响应式** — 如果相关，检查移动和平板视口。
+8. **身份验证边界** — 登出时会发生什么？不同的用户角色？

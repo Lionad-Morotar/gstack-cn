@@ -1,28 +1,28 @@
-# Browser — technical details
+# 浏览器——技术细节
 
-This document covers the command reference and internals of gstack's headless browser.
+本文档涵盖 gstack 无头浏览器的命令参考和内部实现。
 
-## Command reference
+## 命令参考
 
-| Category | Commands | What for |
+| 类别 | 命令 | 用途 |
 |----------|----------|----------|
-| Navigate | `goto`, `back`, `forward`, `reload`, `url` | Get to a page |
-| Read | `text`, `html`, `links`, `forms`, `accessibility` | Extract content |
-| Snapshot | `snapshot [-i] [-c] [-d N] [-s sel] [-D] [-a] [-o] [-C]` | Get refs, diff, annotate |
-| Interact | `click`, `fill`, `select`, `hover`, `type`, `press`, `scroll`, `wait`, `viewport`, `upload` | Use the page |
-| Inspect | `js`, `eval`, `css`, `attrs`, `is`, `console`, `network`, `dialog`, `cookies`, `storage`, `perf` | Debug and verify |
-| Visual | `screenshot`, `pdf`, `responsive` | See what Claude sees |
-| Compare | `diff <url1> <url2>` | Spot differences between environments |
-| Dialogs | `dialog-accept [text]`, `dialog-dismiss` | Control alert/confirm/prompt handling |
-| Tabs | `tabs`, `tab`, `newtab`, `closetab` | Multi-page workflows |
-| Cookies | `cookie-import`, `cookie-import-browser` | Import cookies from file or real browser |
-| Multi-step | `chain` (JSON from stdin) | Batch commands in one call |
+| 导航 | `goto`、`back`、`forward`、`reload`、`url` | 访问页面 |
+| 读取 | `text`、`html`、`links`、`forms`、`accessibility` | 提取内容 |
+| 快照 | `snapshot [-i] [-c] [-d N] [-s sel] [-D] [-a] [-o] [-C]` | 获取引用、差异比较、标注 |
+| 交互 | `click`、`fill`、`select`、`hover`、`type`、`press`、`scroll`、`wait`、`viewport`、`upload` | 使用页面 |
+| 检查 | `js`、`eval`、`css`、`attrs`、`is`、`console`、`network`、`dialog`、`cookies`、`storage`、`perf` | 调试和验证 |
+| 可视化 | `screenshot`、`pdf`、`responsive` | 查看 Claude 看到的内容 |
+| 比较 | `diff <url1> <url2>` | 发现环境之间的差异 |
+| 对话框 | `dialog-accept [text]`、`dialog-dismiss` | 控制 alert/confirm/prompt 处理 |
+| 标签页 | `tabs`、`tab`、`newtab`、`closetab` | 多页面工作流 |
+| Cookie | `cookie-import`、`cookie-import-browser` | 从文件或真实浏览器导入 Cookie |
+| 多步骤 | `chain`（来自标准输入的 JSON） | 一次调用批量执行命令 |
 
-All selector arguments accept CSS selectors, `@e` refs after `snapshot`, or `@c` refs after `snapshot -C`. 50+ commands total plus cookie import.
+所有选择器参数都接受 CSS 选择器、`snapshot` 后的 `@e` 引用，或 `snapshot -C` 后的 `@c` 引用。总共 50+ 个命令，外加 Cookie 导入。
 
-## How it works
+## 工作原理
 
-gstack's browser is a compiled CLI binary that talks to a persistent local Chromium daemon over HTTP. The CLI is a thin client — it reads a state file, sends a command, and prints the response to stdout. The server does the real work via [Playwright](https://playwright.dev/).
+gstack 的浏览器是一个编译后的 CLI 二进制文件，通过 HTTP 与持久化的本地 Chromium 守护进程通信。CLI 是一个轻量级客户端——它读取状态文件、发送命令并将响应打印到标准输出。服务器通过 [Playwright](https://playwright.dev/) 完成实际工作。
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -44,135 +44,135 @@ gstack's browser is a compiled CLI binary that talks to a persistent local Chrom
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-### Lifecycle
+### 生命周期
 
-1. **First call**: CLI checks `.gstack/browse.json` (in the project root) for a running server. None found — it spawns `bun run browse/src/server.ts` in the background. The server launches headless Chromium via Playwright, picks a random port (10000-60000), generates a bearer token, writes the state file, and starts accepting HTTP requests. This takes ~3 seconds.
+1. **首次调用**：CLI 检查（项目根目录中的）`.gstack/browse.json` 是否有正在运行的服务器。未找到——它在后台启动 `bun run browse/src/server.ts`。服务器通过 Playwright 启动无头 Chromium，选择一个随机端口（10000-60000），生成一个承载令牌，写入状态文件，并开始接受 HTTP 请求。这需要约 3 秒。
 
-2. **Subsequent calls**: CLI reads the state file, sends an HTTP POST with the bearer token, prints the response. ~100-200ms round trip.
+2. **后续调用**：CLI 读取状态文件，发送带有承载令牌的 HTTP POST，打印响应。往返时间约 100-200 毫秒。
 
-3. **Idle shutdown**: After 30 minutes with no commands, the server shuts down and cleans up the state file. Next call restarts it automatically.
+3. **空闲关闭**：30 分钟没有命令后，服务器关闭并清理状态文件。下次调用会自动重新启动它。
 
-4. **Crash recovery**: If Chromium crashes, the server exits immediately (no self-healing — don't hide failure). The CLI detects the dead server on the next call and starts a fresh one.
+4. **崩溃恢复**：如果 Chromium 崩溃，服务器立即退出（无自我修复——不隐藏失败）。CLI 在下次调用时检测到死亡的服务器并启动一个新的。
 
-### Key components
+### 关键组件
 
 ```
 browse/
 ├── src/
-│   ├── cli.ts              # Thin client — reads state file, sends HTTP, prints response
-│   ├── server.ts           # Bun.serve HTTP server — routes commands to Playwright
-│   ├── browser-manager.ts  # Chromium lifecycle — launch, tabs, ref map, crash handling
-│   ├── snapshot.ts         # Accessibility tree → @ref assignment → Locator map + diff/annotate/-C
-│   ├── read-commands.ts    # Non-mutating commands (text, html, links, js, css, is, dialog, etc.)
-│   ├── write-commands.ts   # Mutating commands (click, fill, select, upload, dialog-accept, etc.)
-│   ├── meta-commands.ts    # Server management, chain, diff, snapshot routing
-│   ├── cookie-import-browser.ts  # Decrypt + import cookies from real Chromium browsers
-│   ├── cookie-picker-routes.ts   # HTTP routes for interactive cookie picker UI
-│   ├── cookie-picker-ui.ts       # Self-contained HTML/CSS/JS for cookie picker
-│   └── buffers.ts          # CircularBuffer<T> + console/network/dialog capture
-├── test/                   # Integration tests + HTML fixtures
+│   ├── cli.ts              # 轻量级客户端——读取状态文件、发送 HTTP、打印响应
+│   ├── server.ts           # Bun.serve HTTP 服务器——将命令路由到 Playwright
+│   ├── browser-manager.ts  # Chromium 生命周期——启动、标签页、引用映射、崩溃处理
+│   ├── snapshot.ts         # 无障碍树 → @ref 分配 → 定位器映射 + 差异/标注/-C
+│   ├── read-commands.ts    # 非变异命令（text、html、links、js、css、is、dialog 等）
+│   ├── write-commands.ts   # 变异命令（click、fill、select、upload、dialog-accept 等）
+│   ├── meta-commands.ts    # 服务器管理、链、差异、快照路由
+│   ├── cookie-import-browser.ts  # 从真实 Chromium 浏览器解密 + 导入 Cookie
+│   ├── cookie-picker-routes.ts   # 交互式 Cookie 选择器 UI 的 HTTP 路由
+│   ├── cookie-picker-ui.ts       # Cookie 选择器的自包含 HTML/CSS/JS
+│   └── buffers.ts          # CircularBuffer<T> + 控制台/网络/对话框捕获
+├── test/                   # 集成测试 + HTML 夹具
 └── dist/
-    └── browse              # Compiled binary (~58MB, Bun --compile)
+    └── browse              # 编译后的二进制文件（~58MB，Bun --compile）
 ```
 
-### The snapshot system
+### 快照系统
 
-The browser's key innovation is ref-based element selection, built on Playwright's accessibility tree API:
+浏览器的关键创新是基于引用的元素选择，构建在 Playwright 的无障碍树 API 之上：
 
-1. `page.locator(scope).ariaSnapshot()` returns a YAML-like accessibility tree
-2. The snapshot parser assigns refs (`@e1`, `@e2`, ...) to each element
-3. For each ref, it builds a Playwright `Locator` (using `getByRole` + nth-child)
-4. The ref-to-Locator map is stored on `BrowserManager`
-5. Later commands like `click @e3` look up the Locator and call `locator.click()`
+1. `page.locator(scope).ariaSnapshot()` 返回类似 YAML 的无障碍树
+2. 快照解析器为每个元素分配引用（`@e1`、`@e2`...）
+3. 对于每个引用，它构建一个 Playwright `Locator`（使用 `getByRole` + nth-child）
+4. 引用到定位器的映射存储在 `BrowserManager` 上
+5. 后续命令如 `click @e3` 查找定位器并调用 `locator.click()`
 
-No DOM mutation. No injected scripts. Just Playwright's native accessibility API.
+无 DOM 变异。无注入脚本。仅使用 Playwright 的原生无障碍 API。
 
-**Extended snapshot features:**
-- `--diff` (`-D`): Stores each snapshot as a baseline. On the next `-D` call, returns a unified diff showing what changed. Use this to verify that an action (click, fill, etc.) actually worked.
-- `--annotate` (`-a`): Injects temporary overlay divs at each ref's bounding box, takes a screenshot with ref labels visible, then removes the overlays. Use `-o <path>` to control the output path.
-- `--cursor-interactive` (`-C`): Scans for non-ARIA interactive elements (divs with `cursor:pointer`, `onclick`, `tabindex>=0`) using `page.evaluate`. Assigns `@c1`, `@c2`... refs with deterministic `nth-child` CSS selectors. These are elements the ARIA tree misses but users can still click.
+**扩展快照功能：**
+- `--diff` (`-D`)：将每个快照存储为基线。在下次 `-D` 调用时，返回显示更改内容的统一差异。使用此功能验证某个操作（click、fill 等）是否确实生效。
+- `--annotate` (`-a`)：在每个引用的边界框处注入临时覆盖 div，拍摄带有可见引用标签的截图，然后移除覆盖层。使用 `-o <path>` 控制输出路径。
+- `--cursor-interactive` (`-C`)：使用 `page.evaluate` 扫描非 ARIA 交互式元素（具有 `cursor:pointer`、`onclick`、`tabindex>=0` 的 div）。使用确定性的 `nth-child` CSS 选择器分配 `@c1`、`@c2`... 引用。这些是 ARIA 树遗漏但用户仍可点击的元素。
 
-### Authentication
+### 身份验证
 
-Each server session generates a random UUID as a bearer token. The token is written to the state file (`.gstack/browse.json`) with chmod 600. Every HTTP request must include `Authorization: Bearer <token>`. This prevents other processes on the machine from controlling the browser.
+每个服务器会话生成一个随机 UUID 作为承载令牌。令牌以 chmod 600 写入状态文件（`.gstack/browse.json`）。每个 HTTP 请求都必须包含 `Authorization: Bearer <token>`。这可防止机器上的其他进程控制浏览器。
 
-### Console, network, and dialog capture
+### 控制台、网络和对话框捕获
 
-The server hooks into Playwright's `page.on('console')`, `page.on('response')`, and `page.on('dialog')` events. All entries are kept in O(1) circular buffers (50,000 capacity each) and flushed to disk asynchronously via `Bun.write()`:
+服务器挂钩到 Playwright 的 `page.on('console')`、`page.on('response')` 和 `page.on('dialog')` 事件。所有条目都保存在 O(1) 循环缓冲区中（每个容量 50,000），并通过 `Bun.write()` 异步刷新到磁盘：
 
-- Console: `.gstack/browse-console.log`
-- Network: `.gstack/browse-network.log`
-- Dialog: `.gstack/browse-dialog.log`
+- 控制台：`.gstack/browse-console.log`
+- 网络：`.gstack/browse-network.log`
+- 对话框：`.gstack/browse-dialog.log`
 
-The `console`, `network`, and `dialog` commands read from the in-memory buffers, not disk.
+`console`、`network` 和 `dialog` 命令从内存缓冲区读取，而不是磁盘。
 
-### Dialog handling
+### 对话框处理
 
-Dialogs (alert, confirm, prompt) are auto-accepted by default to prevent browser lockup. The `dialog-accept` and `dialog-dismiss` commands control this behavior. For prompts, `dialog-accept <text>` provides the response text. All dialogs are logged to the dialog buffer with type, message, and action taken.
+对话框（alert、confirm、prompt）默认自动接受以防止浏览器锁定。`dialog-accept` 和 `dialog-dismiss` 命令控制此行为。对于提示框，`dialog-accept <text>` 提供响应文本。所有对话框都记录到对话框缓冲区，包含类型、消息和所采取的操作。
 
-### Multi-workspace support
+### 多工作区支持
 
-Each workspace gets its own isolated browser instance with its own Chromium process, tabs, cookies, and logs. State is stored in `.gstack/` inside the project root (detected via `git rev-parse --show-toplevel`).
+每个工作区都有自己独立的浏览器实例，具有自己的 Chromium 进程、标签页、Cookie 和日志。状态存储在项目根目录内的 `.gstack/` 中（通过 `git rev-parse --show-toplevel` 检测）。
 
-| Workspace | State file | Port |
+| 工作区 | 状态文件 | 端口 |
 |-----------|------------|------|
-| `/code/project-a` | `/code/project-a/.gstack/browse.json` | random (10000-60000) |
-| `/code/project-b` | `/code/project-b/.gstack/browse.json` | random (10000-60000) |
+| `/code/project-a` | `/code/project-a/.gstack/browse.json` | 随机（10000-60000） |
+| `/code/project-b` | `/code/project-b/.gstack/browse.json` | 随机（10000-60000） |
 
-No port collisions. No shared state. Each project is fully isolated.
+无端口冲突。无共享状态。每个项目完全隔离。
 
-### Environment variables
+### 环境变量
 
-| Variable | Default | Description |
+| 变量 | 默认值 | 描述 |
 |----------|---------|-------------|
-| `BROWSE_PORT` | 0 (random 10000-60000) | Fixed port for the HTTP server (debug override) |
-| `BROWSE_IDLE_TIMEOUT` | 1800000 (30 min) | Idle shutdown timeout in ms |
-| `BROWSE_STATE_FILE` | `.gstack/browse.json` | Path to state file (CLI passes to server) |
-| `BROWSE_SERVER_SCRIPT` | auto-detected | Path to server.ts |
+| `BROWSE_PORT` | 0（随机 10000-60000）| HTTP 服务器的固定端口（调试覆盖）|
+| `BROWSE_IDLE_TIMEOUT` | 1800000（30 分钟）| 空闲关闭超时（毫秒）|
+| `BROWSE_STATE_FILE` | `.gstack/browse.json` | 状态文件路径（CLI 传递给服务器）|
+| `BROWSE_SERVER_SCRIPT` | 自动检测 | server.ts 的路径 |
 
-### Performance
+### 性能
 
-| Tool | First call | Subsequent calls | Context overhead per call |
+| 工具 | 首次调用 | 后续调用 | 每次调用的上下文开销 |
 |------|-----------|-----------------|--------------------------|
-| Chrome MCP | ~5s | ~2-5s | ~2000 tokens (schema + protocol) |
-| Playwright MCP | ~3s | ~1-3s | ~1500 tokens (schema + protocol) |
-| **gstack browse** | **~3s** | **~100-200ms** | **0 tokens** (plain text stdout) |
+| Chrome MCP | ~5s | ~2-5s | ~2000 个令牌（模式 + 协议）|
+| Playwright MCP | ~3s | ~1-3s | ~1500 个令牌（模式 + 协议）|
+| **gstack browse** | **~3s** | **~100-200ms** | **0 个令牌**（纯文本标准输出）|
 
-The context overhead difference compounds fast. In a 20-command browser session, MCP tools burn 30,000-40,000 tokens on protocol framing alone. gstack burns zero.
+上下文开销差异迅速累积。在 20 个命令的浏览器会话中，MCP 工具仅在协议帧上就消耗 30,000-40,000 个令牌。gstack 消耗零个。
 
-### Why CLI over MCP?
+### 为什么选择 CLI 而不是 MCP？
 
-MCP (Model Context Protocol) works well for remote services, but for local browser automation it adds pure overhead:
+MCP（模型上下文协议）适用于远程服务，但对于本地浏览器自动化，它只会增加纯粹的开销：
 
-- **Context bloat**: every MCP call includes full JSON schemas and protocol framing. A simple "get the page text" costs 10x more context tokens than it should.
-- **Connection fragility**: persistent WebSocket/stdio connections drop and fail to reconnect.
-- **Unnecessary abstraction**: Claude Code already has a Bash tool. A CLI that prints to stdout is the simplest possible interface.
+- **上下文膨胀**：每个 MCP 调用都包含完整的 JSON 模式和协议帧。一个简单的“获取页面文本”比它应该消耗的多 10 倍上下文令牌。
+- **连接脆弱性**：持久的 WebSocket/stdio 连接会断开并且无法重新连接。
+- **不必要的抽象**：Claude Code 已经有一个 Bash 工具。一个打印到标准输出的 CLI 是最简单的接口。
 
-gstack skips all of this. Compiled binary. Plain text in, plain text out. No protocol. No schema. No connection management.
+gstack 跳过了所有这些。编译的二进制文件。纯文本输入，纯文本输出。无协议。无模式。无连接管理。
 
-## Acknowledgments
+## 致谢
 
-The browser automation layer is built on [Playwright](https://playwright.dev/) by Microsoft. Playwright's accessibility tree API, locator system, and headless Chromium management are what make ref-based interaction possible. The snapshot system — assigning `@ref` labels to accessibility tree nodes and mapping them back to Playwright Locators — is built entirely on top of Playwright's primitives. Thank you to the Playwright team for building such a solid foundation.
+浏览器自动化层构建在 Microsoft 的 [Playwright](https://playwright.dev/) 之上。Playwright 的无障碍树 API、定位器系统和无头 Chromium 管理是使基于引用的交互成为可能的关键。快照系统——将 `@ref` 标签分配给无障碍树节点并将它们映射回 Playwright 定位器——完全构建在 Playwright 的原语之上。感谢 Playwright 团队构建了如此坚实的基础。
 
-## Development
+## 开发
 
-### Prerequisites
+### 先决条件
 
 - [Bun](https://bun.sh/) v1.0+
-- Playwright's Chromium (installed automatically by `bun install`)
+- Playwright 的 Chromium（通过 `bun install` 自动安装）
 
-### Quick start
+### 快速开始
 
 ```bash
-bun install              # install dependencies + Playwright Chromium
-bun test                 # run integration tests (~3s)
-bun run dev <cmd>        # run CLI from source (no compile)
-bun run build            # compile to browse/dist/browse
+bun install              # 安装依赖 + Playwright Chromium
+bun test                 # 运行集成测试（~3s）
+bun run dev <cmd>        # 从源码运行 CLI（无需编译）
+bun run build            # 编译到 browse/dist/browse
 ```
 
-### Dev mode vs compiled binary
+### 开发模式与编译二进制文件
 
-During development, use `bun run dev` instead of the compiled binary. It runs `browse/src/cli.ts` directly with Bun, so you get instant feedback without a compile step:
+在开发过程中，使用 `bun run dev` 而不是编译的二进制文件。它直接用 Bun 运行 `browse/src/cli.ts`，因此你无需编译步骤即可获得即时反馈：
 
 ```bash
 bun run dev goto https://example.com
@@ -181,49 +181,49 @@ bun run dev snapshot -i
 bun run dev click @e3
 ```
 
-The compiled binary (`bun run build`) is only needed for distribution. It produces a single ~58MB executable at `browse/dist/browse` using Bun's `--compile` flag.
+编译的二进制文件（`bun run build`）仅用于分发。它使用 Bun 的 `--compile` 标志在 `browse/dist/browse` 生成单个约 58MB 的可执行文件。
 
-### Running tests
+### 运行测试
 
 ```bash
-bun test                         # run all tests
-bun test browse/test/commands              # run command integration tests only
-bun test browse/test/snapshot              # run snapshot tests only
-bun test browse/test/cookie-import-browser # run cookie import unit tests only
+bun test                         # 运行所有测试
+bun test browse/test/commands              # 仅运行命令集成测试
+bun test browse/test/snapshot              # 仅运行快照测试
+bun test browse/test/cookie-import-browser # 仅运行 Cookie 导入单元测试
 ```
 
-Tests spin up a local HTTP server (`browse/test/test-server.ts`) serving HTML fixtures from `browse/test/fixtures/`, then exercise the CLI commands against those pages. 203 tests across 3 files, ~15 seconds total.
+测试启动一个本地 HTTP 服务器（`browse/test/test-server.ts`），提供来自 `browse/test/fixtures/` 的 HTML 夹具，然后针对这些页面执行 CLI 命令。3 个文件共 203 个测试，总耗时约 15 秒。
 
-### Source map
+### 源码映射
 
-| File | Role |
+| 文件 | 角色 |
 |------|------|
-| `browse/src/cli.ts` | Entry point. Reads `.gstack/browse.json`, sends HTTP to the server, prints response. |
-| `browse/src/server.ts` | Bun HTTP server. Routes commands to the right handler. Manages idle timeout. |
-| `browse/src/browser-manager.ts` | Chromium lifecycle — launch, tab management, ref map, crash detection. |
-| `browse/src/snapshot.ts` | Parses accessibility tree, assigns `@e`/`@c` refs, builds Locator map. Handles `--diff`, `--annotate`, `-C`. |
-| `browse/src/read-commands.ts` | Non-mutating commands: `text`, `html`, `links`, `js`, `css`, `is`, `dialog`, `forms`, etc. Exports `getCleanText()`. |
-| `browse/src/write-commands.ts` | Mutating commands: `goto`, `click`, `fill`, `upload`, `dialog-accept`, `useragent` (with context recreation), etc. |
-| `browse/src/meta-commands.ts` | Server management, chain routing, diff (DRY via `getCleanText`), snapshot delegation. |
-| `browse/src/cookie-import-browser.ts` | Decrypt Chromium cookies via macOS Keychain + PBKDF2/AES-128-CBC. Auto-detects installed browsers. |
-| `browse/src/cookie-picker-routes.ts` | HTTP routes for `/cookie-picker/*` — browser list, domain search, import, remove. |
-| `browse/src/cookie-picker-ui.ts` | Self-contained HTML generator for the interactive cookie picker (dark theme, no frameworks). |
-| `browse/src/buffers.ts` | `CircularBuffer<T>` (O(1) ring buffer) + console/network/dialog capture with async disk flush. |
+| `browse/src/cli.ts` | 入口点。读取 `.gstack/browse.json`，向服务器发送 HTTP，打印响应。|
+| `browse/src/server.ts` | Bun HTTP 服务器。将命令路由到正确的处理程序。管理空闲超时。|
+| `browse/src/browser-manager.ts` | Chromium 生命周期——启动、标签页管理、引用映射、崩溃检测。|
+| `browse/src/snapshot.ts` | 解析无障碍树，分配 `@e`/`@c` 引用，构建定位器映射。处理 `--diff`、`--annotate`、`-C`。|
+| `browse/src/read-commands.ts` | 非变异命令：`text`、`html`、`links`、`js`、`css`、`is`、`dialog`、`forms` 等。导出 `getCleanText()`。|
+| `browse/src/write-commands.ts` | 变异命令：`goto`、`click`、`fill`、`upload`、`dialog-accept`、`useragent`（带上下文重建）等。|
+| `browse/src/meta-commands.ts` | 服务器管理、链路由、差异（通过 `getCleanText` 实现 DRY）、快照委托。|
+| `browse/src/cookie-import-browser.ts` | 通过 macOS Keychain + PBKDF2/AES-128-CBC 解密 Chromium Cookie。自动检测已安装的浏览器。|
+| `browse/src/cookie-picker-routes.ts` | `/cookie-picker/*` 的 HTTP 路由——浏览器列表、域搜索、导入、移除。|
+| `browse/src/cookie-picker-ui.ts` | 交互式 Cookie 选择器的自包含 HTML 生成器（深色主题，无框架）。|
+| `browse/src/buffers.ts` | `CircularBuffer<T>`（O(1) 环形缓冲区）+ 带异步磁盘刷新的控制台/网络/对话框捕获。|
 
-### Deploying to the active skill
+### 部署到活动 skill
 
-The active skill lives at `~/.claude/skills/gstack/`. After making changes:
+活动 skill 位于 `~/.claude/skills/gstack/`。进行更改后：
 
-1. Push your branch
-2. Pull in the skill directory: `cd ~/.claude/skills/gstack && git pull`
-3. Rebuild: `cd ~/.claude/skills/gstack && bun run build`
+1. 推送你的分支
+2. 在 skill 目录中拉取：`cd ~/.claude/skills/gstack && git pull`
+3. 重新构建：`cd ~/.claude/skills/gstack && bun run build`
 
-Or copy the binary directly: `cp browse/dist/browse ~/.claude/skills/gstack/browse/dist/browse`
+或直接复制二进制文件：`cp browse/dist/browse ~/.claude/skills/gstack/browse/dist/browse`
 
-### Adding a new command
+### 添加新命令
 
-1. Add the handler in `read-commands.ts` (non-mutating) or `write-commands.ts` (mutating)
-2. Register the route in `server.ts`
-3. Add a test case in `browse/test/commands.test.ts` with an HTML fixture if needed
-4. Run `bun test` to verify
-5. Run `bun run build` to compile
+1. 在 `read-commands.ts`（非变异）或 `write-commands.ts`（变异）中添加处理程序
+2. 在 `server.ts` 中注册路由
+3. 如果需要，在 `browse/test/commands.test.ts` 中添加测试用例和 HTML 夹具
+4. 运行 `bun test` 进行验证
+5. 运行 `bun run build` 进行编译

@@ -1,12 +1,12 @@
 # TODOS
 
-## Auto-upgrade mode (zero-prompt)
+## 自动升级模式（零提示）
 
-**What:** Add a `GSTACK_AUTO_UPGRADE=1` env var or `~/.gstack/config` option that skips the AskUserQuestion prompt and upgrades automatically when a new version is detected.
+**内容：** 添加一个 `GSTACK_AUTO_UPGRADE=1` 环境变量或 `~/.gstack/config` 选项，在检测到新版本时跳过 AskUserQuestion 提示并自动升级。
 
-**Why:** Power users and CI environments may want zero-friction upgrades without being asked every time.
+**原因：** 高级用户和 CI 环境可能需要零摩擦升级，而不是每次都被询问。
 
-**Context:** The current upgrade system (v0.3.4) always prompts via AskUserQuestion. This TODO adds an opt-in bypass. Implementation is ~10 lines in the preamble instructions: check for the env var/config before calling AskUserQuestion, and if set, go straight to the upgrade flow. Depends on the full upgrade system being stable first — wait for user feedback on the prompt-based flow before adding this.
+**背景：** 当前的升级系统（v0.3.4）始终通过 AskUserQuestion 提示。此 TODO 添加了一个选择性绕过。实现在前言说明中约 10 行：在调用 AskUserQuestion 之前检查环境变量/配置，如果已设置，直接进入升级流程。依赖于完整升级系统首先稳定 — 在添加此功能之前等待用户对基于提示的流程的反馈。
 
-**Effort:** S (small)
-**Priority:** P3 (nice-to-have, revisit after adoption data)
+**工作量：** S（小）
+**优先级：** P3（锦上添花，在采用数据后重新审视）

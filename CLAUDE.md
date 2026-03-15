@@ -1,74 +1,73 @@
-# gstack development
+# gstack 开发
 
-## Commands
+## 命令
 
 ```bash
-bun install          # install dependencies
-bun test             # run tests (browse + snapshot + skill validation)
-bun run test:eval    # run LLM-as-judge evals (needs ANTHROPIC_API_KEY)
-bun run test:e2e     # run E2E skill tests (needs SKILL_E2E=1, ~$0.50/run)
-bun run dev <cmd>    # run CLI in dev mode, e.g. bun run dev goto https://example.com
-bun run build        # gen docs + compile binaries
-bun run gen:skill-docs  # regenerate SKILL.md files from templates
-bun run skill:check  # health dashboard for all skills
-bun run dev:skill    # watch mode: auto-regen + validate on change
+bun install          # 安装依赖
+bun test             # 运行测试（browse + snapshot + skill 验证）
+bun run test:eval    # 运行 LLM-as-judge 评估（需要 ANTHROPIC_API_KEY）
+bun run test:e2e     # 运行 E2E skill 测试（需要 SKILL_E2E=1，每次运行约 0.50 美元）
+bun run dev <cmd>    # 在开发模式下运行 CLI，例如 bun run dev goto https://example.com
+bun run build        # 生成文档 + 编译二进制文件
+bun run gen:skill-docs  # 从模板重新生成 SKILL.md 文件
+bun run skill:check  # 所有 skill 的健康仪表板
+bun run dev:skill    # 监听模式：更改时自动重新生成 + 验证
 ```
 
-## Project structure
+## 项目结构
 
 ```
 gstack/
-├── browse/          # Headless browser CLI (Playwright)
-│   ├── src/         # CLI + server + commands
-│   │   ├── commands.ts  # Command registry (single source of truth)
-│   │   └── snapshot.ts  # SNAPSHOT_FLAGS metadata array
-│   ├── test/        # Integration tests + fixtures
-│   └── dist/        # Compiled binary
-├── scripts/         # Build + DX tooling
-│   ├── gen-skill-docs.ts  # Template → SKILL.md generator
-│   ├── skill-check.ts     # Health dashboard
-│   └── dev-skill.ts       # Watch mode
-├── test/            # Skill validation + eval tests
-│   ├── helpers/     # skill-parser.ts, session-runner.ts
-│   ├── skill-validation.test.ts  # Tier 1: static command validation
-│   ├── gen-skill-docs.test.ts    # Tier 1: generator + quality evals
-│   ├── skill-e2e.test.ts         # Tier 2: Agent SDK E2E
-│   └── skill-llm-eval.test.ts   # Tier 3: LLM-as-judge
-├── ship/            # Ship workflow skill
-├── review/          # PR review skill
+├── browse/          # 无头浏览器 CLI（Playwright）
+│   ├── src/         # CLI + 服务器 + 命令
+│   │   ├── commands.ts  # 命令注册表（单一真实来源）
+│   │   └── snapshot.ts  # SNAPSHOT_FLAGS 元数据数组
+│   ├── test/        # 集成测试 + 夹具
+│   └── dist/        # 编译后的二进制文件
+├── scripts/         # 构建 + DX 工具
+│   ├── gen-skill-docs.ts  # 模板 → SKILL.md 生成器
+│   ├── skill-check.ts     # 健康仪表板
+│   └── dev-skill.ts       # 监听模式
+├── test/            # Skill 验证 + 评估测试
+│   ├── helpers/     # skill-parser.ts、session-runner.ts
+│   ├── skill-validation.test.ts  # 第 1 层：静态命令验证
+│   ├── gen-skill-docs.test.ts    # 第 1 层：生成器 + 质量评估
+│   ├── skill-e2e.test.ts         # 第 2 层：智能体 SDK E2E
+│   └── skill-llm-eval.test.ts   # 第 3 层：LLM-as-judge
+├── ship/            # Ship 工作流 skill
+├── review/          # PR 审查 skill
 ├── plan-ceo-review/ # /plan-ceo-review skill
 ├── plan-eng-review/ # /plan-eng-review skill
-├── retro/           # Retrospective skill
-├── setup            # One-time setup: build binary + symlink skills
-├── SKILL.md         # Generated from SKILL.md.tmpl (don't edit directly)
-├── SKILL.md.tmpl    # Template: edit this, run gen:skill-docs
-└── package.json     # Build scripts for browse
+├── retro/           # 回顾 skill
+├── setup            # 一次性设置：构建二进制文件 + 符号链接 skills
+├── SKILL.md         # 从 SKILL.md.tmpl 生成（不要直接编辑）
+├── SKILL.md.tmpl    # 模板：编辑此文件，运行 gen:skill-docs
+└── package.json     # browse 的构建脚本
 ```
 
-## SKILL.md workflow
+## SKILL.md 工作流
 
-SKILL.md files are **generated** from `.tmpl` templates. To update docs:
+SKILL.md 文件是从 `.tmpl` 模板**生成**的。要更新文档：
 
-1. Edit the `.tmpl` file (e.g. `SKILL.md.tmpl` or `browse/SKILL.md.tmpl`)
-2. Run `bun run gen:skill-docs` (or `bun run build` which does it automatically)
-3. Commit both the `.tmpl` and generated `.md` files
+1. 编辑 `.tmpl` 文件（例如 `SKILL.md.tmpl` 或 `browse/SKILL.md.tmpl`）
+2. 运行 `bun run gen:skill-docs`（或 `bun run build`，它会自动执行此操作）
+3. 提交 `.tmpl` 和生成的 `.md` 文件
 
-To add a new browse command: add it to `browse/src/commands.ts` and rebuild.
-To add a snapshot flag: add it to `SNAPSHOT_FLAGS` in `browse/src/snapshot.ts` and rebuild.
+要添加新的 browse 命令：将其添加到 `browse/src/commands.ts` 并重新构建。
+要添加快照标志：将其添加到 `browse/src/snapshot.ts` 中的 `SNAPSHOT_FLAGS` 并重新构建。
 
-## Browser interaction
+## 浏览器交互
 
-When you need to interact with a browser (QA, dogfooding, cookie setup), use the
-`/browse` skill or run the browse binary directly via `$B <command>`. NEVER use
-`mcp__claude-in-chrome__*` tools — they are slow, unreliable, and not what this
-project uses.
+当你需要与浏览器交互时（QA、试用、Cookie 设置），使用
+`/browse` skill 或通过 `$B <command>` 直接运行 browse 二进制文件。切勿使用
+`mcp__claude-in-chrome__*` 工具——它们速度慢、不可靠，并且不是本项目使用的工具。
 
-## Deploying to the active skill
+## 部署到活动 skill
 
-The active skill lives at `~/.claude/skills/gstack/`. After making changes:
+活动 skill 位于 `~/.claude/skills/gstack/`。进行更改后：
 
-1. Push your branch
-2. Fetch and reset in the skill directory: `cd ~/.claude/skills/gstack && git fetch origin && git reset --hard origin/main`
-3. Rebuild: `cd ~/.claude/skills/gstack && bun run build`
+1. 推送你的分支
+2. 在 skill 目录中获取并重置：`cd ~/.claude/skills/gstack && git fetch origin && git reset --hard origin/main`
+3. 重新构建：`cd ~/.claude/skills/gstack && bun run build`
 
-Or copy the binary directly: `cp browse/dist/browse ~/.claude/skills/gstack/browse/dist/browse`
+或直接复制二进制文件：`cp browse/dist/browse ~/.claude/skills/gstack/browse/dist/browse`

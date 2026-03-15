@@ -1,125 +1,125 @@
-# Pre-Landing Review Checklist
+# 着陆前审查清单
 
-## Instructions
+## 说明
 
-Review the `git diff origin/main` output for the issues listed below. Be specific — cite `file:line` and suggest fixes. Skip anything that's fine. Only flag real problems.
+审查 `git diff origin/main` 输出中列出的问题。要具体——引用 `file:line` 并建议修复。跳过没问题的部分。只标记真正的问题。
 
-**Two-pass review:**
-- **Pass 1 (CRITICAL):** Run SQL & Data Safety and LLM Output Trust Boundary first. These can block `/ship`.
-- **Pass 2 (INFORMATIONAL):** Run all remaining categories. These are included in the PR body but do not block.
+**两轮审查：**
+- **第一轮（关键）：** 先运行 SQL 与数据安全和 LLM 输出信任边界。这些可能会阻止 `/ship`。
+- **第二轮（信息性）：** 运行所有剩余类别。这些包含在 PR 正文中但不会阻止。
 
-**Output format:**
+**输出格式：**
 
 ```
-Pre-Landing Review: N issues (X critical, Y informational)
+着陆前审查：N 个问题（X 个关键，Y 个信息性）
 
-**CRITICAL** (blocking /ship):
-- [file:line] Problem description
-  Fix: suggested fix
+**关键**（阻止 /ship）：
+- [file:line] 问题描述
+  修复：建议的修复方法
 
-**Issues** (non-blocking):
-- [file:line] Problem description
-  Fix: suggested fix
+**问题**（非阻止）：
+- [file:line] 问题描述
+  修复：建议的修复方法
 ```
 
-If no issues found: `Pre-Landing Review: No issues found.`
+如果未发现问题：`着陆前审查：未发现问题。`
 
-Be terse. For each issue: one line describing the problem, one line with the fix. No preamble, no summaries, no "looks good overall."
+要简洁。对于每个问题：一行描述问题，一行描述修复。不要开场白，不要总结，不要“总体看起来不错”。
 
 ---
 
-## Review Categories
+## 审查类别
 
-### Pass 1 — CRITICAL
+### 第一轮——关键
 
-#### SQL & Data Safety
-- String interpolation in SQL (even if values are `.to_i`/`.to_f` — use `sanitize_sql_array` or Arel)
-- TOCTOU races: check-then-set patterns that should be atomic `WHERE` + `update_all`
-- `update_column`/`update_columns` bypassing validations on fields that have or should have constraints
-- N+1 queries: `.includes()` missing for associations used in loops/views (especially avatar, attachments)
+#### SQL 与数据安全
+- SQL 中的字符串插值（即使值是 `.to_i`/`.to_f`——使用 `sanitize_sql_array` 或 Arel）
+- TOCTOU 竞争条件：应该是原子性 `WHERE` + `update_all` 的先检查后设置模式
+- `update_column`/`update_columns` 绕过了具有或应该具有约束的字段的验证
+- N+1 查询：循环/视图中使用的关联缺少 `.includes()`（尤其是头像、附件）
 
-#### Race Conditions & Concurrency
-- Read-check-write without uniqueness constraint or `rescue RecordNotUnique; retry` (e.g., `where(hash:).first` then `save!` without handling concurrent insert)
-- `find_or_create_by` on columns without unique DB index — concurrent calls can create duplicates
-- Status transitions that don't use atomic `WHERE old_status = ? UPDATE SET new_status` — concurrent updates can skip or double-apply transitions
-- `html_safe` on user-controlled data (XSS) — check any `.html_safe`, `raw()`, or string interpolation into `html_safe` output
+#### 竞争条件与并发
+- 读取-检查-写入但没有唯一性约束或 `rescue RecordNotUnique; retry`（例如 `where(hash:).first` 然后 `save!` 而不处理并发插入）
+- 在没有唯一数据库索引的列上使用 `find_or_create_by`——并发调用可能会创建重复项
+- 不使用原子性 `WHERE old_status = ? UPDATE SET new_status` 的状态转换——并发更新可能会跳过或重复应用转换
+- 在用户控制的数据上使用 `html_safe`（XSS）——检查任何 `.html_safe`、`raw()` 或对 `html_safe` 输出的字符串插值
 
-#### LLM Output Trust Boundary
-- LLM-generated values (emails, URLs, names) written to DB or passed to mailers without format validation. Add lightweight guards (`EMAIL_REGEXP`, `URI.parse`, `.strip`) before persisting.
-- Structured tool output (arrays, hashes) accepted without type/shape checks before database writes.
+#### LLM 输出信任边界
+- LLM 生成的值（电子邮件、URL、名称）在没有格式验证的情况下写入数据库或传递给邮件程序。在持久化之前添加轻量级防护（`EMAIL_REGEXP`、`URI.parse`、`.strip`）。
+- 结构化工具输出（数组、哈希）在写入数据库之前没有接受类型/形状检查。
 
-### Pass 2 — INFORMATIONAL
+### 第二轮——信息性
 
-#### Conditional Side Effects
-- Code paths that branch on a condition but forget to apply a side effect on one branch. Example: item promoted to verified but URL only attached when a secondary condition is true — the other branch promotes without the URL, creating an inconsistent record.
-- Log messages that claim an action happened but the action was conditionally skipped. The log should reflect what actually occurred.
+#### 条件副作用
+- 根据条件分支但忘记在一个分支上应用副作用的代码路径。示例：项目升级为已验证，但 URL 仅在次要条件为真时附加——另一个分支在没有 URL 的情况下升级，创建不一致的记录。
+- 声称发生了某个操作但该操作被有条件地跳过的日志消息。日志应该反映实际发生的情况。
 
-#### Magic Numbers & String Coupling
-- Bare numeric literals used in multiple files — should be named constants documented together
-- Error message strings used as query filters elsewhere (grep for the string — is anything matching on it?)
+#### 幻数与字符串耦合
+- 在多个文件中使用的裸数字字面量——应该是一起记录的命名常量
+- 在其他地方用作查询过滤器的错误消息字符串（grep 该字符串——是否有任何内容匹配它？）
 
-#### Dead Code & Consistency
-- Variables assigned but never read
-- Version mismatch between PR title and VERSION/CHANGELOG files
-- CHANGELOG entries that describe changes inaccurately (e.g., "changed from X to Y" when X never existed)
-- Comments/docstrings that describe old behavior after the code changed
+#### 死代码与一致性
+- 已赋值但从未读取的变量
+- PR 标题与 VERSION/CHANGELOG 文件之间的版本不匹配
+- 不准确描述更改的 CHANGELOG 条目（例如，当 X 从未存在时“从 X 更改为 Y”）
+- 代码更改后描述旧行为的注释/文档字符串
 
-#### LLM Prompt Issues
-- 0-indexed lists in prompts (LLMs reliably return 1-indexed)
-- Prompt text listing available tools/capabilities that don't match what's actually wired up in the `tool_classes`/`tools` array
-- Word/token limits stated in multiple places that could drift
+#### LLM 提示问题
+- 提示中的 0 索引列表（LLM 可靠地返回 1 索引）
+- 列出的可用工具/功能与 `tool_classes`/`tools` 数组中实际连接的不匹配的提示文本
+- 在多个地方说明的单词/令牌限制可能会漂移
 
-#### Test Gaps
-- Negative-path tests that assert type/status but not the side effects (URL attached? field populated? callback fired?)
-- Assertions on string content without checking format (e.g., asserting title present but not URL format)
-- `.expects(:something).never` missing when a code path should explicitly NOT call an external service
-- Security enforcement features (blocking, rate limiting, auth) without integration tests verifying the enforcement path works end-to-end
+#### 测试差距
+- 断言类型/状态但不断言副作用的负面路径测试（URL 已附加？字段已填充？回调已触发？）
+- 断言字符串内容但不检查格式（例如，断言标题存在但不检查 URL 格式）
+- 当代码路径应该明确不调用外部服务时缺少 `.expects(:something).never`
+- 安全强制功能（阻止、速率限制、身份验证）没有集成测试验证强制路径端到端工作
 
-#### Crypto & Entropy
-- Truncation of data instead of hashing (last N chars instead of SHA-256) — less entropy, easier collisions
-- `rand()` / `Random.rand` for security-sensitive values — use `SecureRandom` instead
-- Non-constant-time comparisons (`==`) on secrets or tokens — vulnerable to timing attacks
+#### 加密与熵
+- 截断数据而不是散列（最后 N 个字符而不是 SHA-256）——熵更少，碰撞更容易
+- 对安全敏感的值使用 `rand()` / `Random.rand`——改用 `SecureRandom`
+- 对密钥或令牌使用非恒定时间比较（`==`）——易受时序攻击
 
-#### Time Window Safety
-- Date-key lookups that assume "today" covers 24h — report at 8am PT only sees midnight→8am under today's key
-- Mismatched time windows between related features — one uses hourly buckets, another uses daily keys for the same data
+#### 时间窗口安全
+- 假设“今天”涵盖 24 小时的日期键查找——太平洋时间上午 8 点的报告在今天的键下只看到午夜→上午 8 点
+- 相关功能之间不匹配的时间窗口——一个使用每小时桶，另一个对相同数据使用每日键
 
-#### Type Coercion at Boundaries
-- Values crossing Ruby→JSON→JS boundaries where type could change (numeric vs string) — hash/digest inputs must normalize types
-- Hash/digest inputs that don't call `.to_s` or equivalent before serialization — `{ cores: 8 }` vs `{ cores: "8" }` produce different hashes
+#### 边界处的类型强制
+- 跨越 Ruby→JSON→JS 边界的值类型可能会更改（数字与字符串）——哈希/摘要输入必须规范化类型
+- 在序列化之前不调用 `.to_s` 或等效项的哈希/摘要输入——`{ cores: 8 }` 与 `{ cores: "8" }` 产生不同的哈希
 
-#### View/Frontend
-- Inline `<style>` blocks in partials (re-parsed every render)
-- O(n*m) lookups in views (`Array#find` in a loop instead of `index_by` hash)
-- Ruby-side `.select{}` filtering on DB results that could be a `WHERE` clause (unless intentionally avoiding leading-wildcard `LIKE`)
-
----
-
-## Gate Classification
-
-```
-CRITICAL (blocks /ship):          INFORMATIONAL (in PR body):
-├─ SQL & Data Safety              ├─ Conditional Side Effects
-├─ Race Conditions & Concurrency  ├─ Magic Numbers & String Coupling
-└─ LLM Output Trust Boundary      ├─ Dead Code & Consistency
-                                   ├─ LLM Prompt Issues
-                                   ├─ Test Gaps
-                                   ├─ Crypto & Entropy
-                                   ├─ Time Window Safety
-                                   ├─ Type Coercion at Boundaries
-                                   └─ View/Frontend
-```
+#### 视图/前端
+- 部分中的内联 `<style>` 块（每次渲染时重新解析）
+- 视图中的 O(n*m) 查找（循环中的 `Array#find` 而不是 `index_by` 哈希）
+- 对数据库结果的 Ruby 端 `.select{}` 过滤，这可能是 `WHERE` 子句（除非有意避免前导通配符 `LIKE`）
 
 ---
 
-## Suppressions — DO NOT flag these
+## 关卡分类
 
-- "X is redundant with Y" when the redundancy is harmless and aids readability (e.g., `present?` redundant with `length > 20`)
-- "Add a comment explaining why this threshold/constant was chosen" — thresholds change during tuning, comments rot
-- "This assertion could be tighter" when the assertion already covers the behavior
-- Suggesting consistency-only changes (wrapping a value in a conditional to match how another constant is guarded)
-- "Regex doesn't handle edge case X" when the input is constrained and X never occurs in practice
-- "Test exercises multiple guards simultaneously" — that's fine, tests don't need to isolate every guard
-- Eval threshold changes (max_actionable, min scores) — these are tuned empirically and change constantly
-- Harmless no-ops (e.g., `.reject` on an element that's never in the array)
-- ANYTHING already addressed in the diff you're reviewing — read the FULL diff before commenting
+```
+关键（阻止 /ship）：          信息性（在 PR 正文中）：
+├─ SQL 与数据安全              ├─ 条件副作用
+├─ 竞争条件与并发              ├─ 幻数与字符串耦合
+└─ LLM 输出信任边界            ├─ 死代码与一致性
+                               ├─ LLM 提示问题
+                               ├─ 测试差距
+                               ├─ 加密与熵
+                               ├─ 时间窗口安全
+                               ├─ 边界处的类型强制
+                               └─ 视图/前端
+```
+
+---
+
+## 抑制——不要标记这些
+
+- 当冗余是无害的并且有助于可读性时，“X 与 Y 冗余”（例如，`present?` 与 `length > 20` 冗余）
+- “添加注释解释为什么选择此阈值/常量”——阈值在调优期间会变化，注释会腐烂
+- 当断言已经覆盖行为时，“此断言可以更严格”
+- 建议仅一致性更改（将值包装在条件中以匹配另一个常量的保护方式）
+- 当输入受到约束且 X 在实践中从未发生时，“正则表达式不处理边缘情况 X”
+- “测试同时执行多个防护”——没关系，测试不需要隔离每个防护
+- 评估阈值更改（max_actionable，最低分数）——这些是凭经验调优的并且不断变化
+- 无害的无操作（例如，对从未在数组中的元素进行 `.reject`）
+- 你正在审查的差异中已经解决的任何内容——在评论之前阅读完整差异

@@ -2,7 +2,7 @@
 name: ship
 version: 1.0.0
 description: |
-  Ship workflow: merge main, run tests, review diff, bump VERSION, update CHANGELOG, commit, push, create PR.
+  Ship 工作流：合并 main、运行测试、审查差异、提升版本号、更新 CHANGELOG、提交、推送、创建 PR。
 allowed-tools:
   - Bash
   - Read
@@ -13,67 +13,65 @@ allowed-tools:
   - AskUserQuestion
 ---
 
-## Update Check (run first)
+## 更新检查（先运行）
 
 ```bash
 _UPD=$(~/.claude/skills/gstack/bin/gstack-update-check 2>/dev/null || .claude/skills/gstack/bin/gstack-update-check 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD"
 ```
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` and follow the "Inline upgrade flow" (AskUserQuestion → upgrade if yes, `touch ~/.gstack/last-update-check` if no). If `JUST_UPGRADED <from> <to>`: tell user "Running gstack v{to} (just updated!)" and continue.
+如果输出显示 `UPGRADE_AVAILABLE <old> <new>`：读取 `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` 并按照"内联升级流程"操作（AskUserQuestion → 同意则升级，不同意则 `touch ~/.gstack/last-update-check`）。如果是 `JUST_UPGRADED <from> <to>`：告诉用户"Running gstack v{to} (just updated!)"并继续。
 
-# Ship: Fully Automated Ship Workflow
+# Ship：全自动 Ship 工作流
 
-You are running the `/ship` workflow. This is a **non-interactive, fully automated** workflow. Do NOT ask for confirmation at any step. The user said `/ship` which means DO IT. Run straight through and output the PR URL at the end.
+你正在运行 `/ship` 工作流。这是一个**非交互式、全自动**工作流。请勿在任何步骤请求确认。用户说 `/ship` 意味着去做。直接运行到底，最后输出 PR URL。
 
-**Only stop for:**
-- On `main` branch (abort)
-- Merge conflicts that can't be auto-resolved (stop, show conflicts)
-- Test failures (stop, show failures)
-- Pre-landing review finds CRITICAL issues and user chooses to fix (not acknowledge or skip)
-- MINOR or MAJOR version bump needed (ask — see Step 4)
-- Greptile review comments that need user decision (complex fixes, false positives)
+**仅在以下情况停止：**
+- 在 `main` 分支上（中止）
+- 无法自动解决的合并冲突（停止，显示冲突）
+- 测试失败（停止，显示失败）
+- 前置审查发现严重问题且用户选择修复（不是确认或跳过）
+- 需要 MINOR 或 MAJOR 版本提升（询问 — 参见第 4 步）
+- Greptile 审查评论需要用户决策（复杂修复、误报）
 
-**Never stop for:**
-- Uncommitted changes (always include them)
-- Version bump choice (auto-pick MICRO or PATCH — see Step 4)
-- CHANGELOG content (auto-generate from diff)
-- Commit message approval (auto-commit)
-- Multi-file changesets (auto-split into bisectable commits)
-
----
-
-## Step 1: Pre-flight
-
-1. Check the current branch. If on `main`, **abort**: "You're on main. Ship from a feature branch."
-
-2. Run `git status` (never use `-uall`). Uncommitted changes are always included — no need to ask.
-
-3. Run `git diff main...HEAD --stat` and `git log main..HEAD --oneline` to understand what's being shipped.
+**永远不要为以下情况停止：**
+- 未提交的更改（始终包含它们）
+- 版本提升选择（自动选择 MICRO 或 PATCH — 参见第 4 步）
+- CHANGELOG 内容（从差异自动生成）
+- 提交消息批准（自动提交）
+- 多文件变更集（自动拆分为可二分查找的提交）
 
 ---
 
-## Step 2: Merge origin/main (BEFORE tests)
+## 第 1 步：前置检查
 
-Fetch and merge `origin/main` into the feature branch so tests run against the merged state:
+1. 检查当前分支。如果在 `main` 上，**中止**："You're on main. Ship from a feature branch."
+
+2. 运行 `git status`（切勿使用 `-uall`）。未提交的更改始终包含在内 — 无需询问。
+
+3. 运行 `git diff main...HEAD --stat` 和 `git log main..HEAD --oneline` 以了解正在发布的内容。
+
+---
+
+## 第 2 步：合并 origin/main（在测试之前）
+
+获取并合并 `origin/main` 到特性分支，以便测试针对合并后的状态运行：
 
 ```bash
 git fetch origin main && git merge origin/main --no-edit
 ```
 
-**If there are merge conflicts:** Try to auto-resolve if they are simple (VERSION, schema.rb, CHANGELOG ordering). If conflicts are complex or ambiguous, **STOP** and show them.
+**如果有合并冲突：** 如果是简单的冲突（VERSION、schema.rb、CHANGELOG 排序），尝试自动解决。如果冲突复杂或不明确，**停止**并显示它们。
 
-**If already up to date:** Continue silently.
+**如果已经是最新的：** 静默继续。
 
 ---
 
-## Step 3: Run tests (on merged code)
+## 第 3 步：运行测试（在合并的代码上）
 
-**Do NOT run `RAILS_ENV=test bin/rails db:migrate`** — `bin/test-lane` already calls
-`db:test:prepare` internally, which loads the schema into the correct lane database.
-Running bare test migrations without INSTANCE hits an orphan DB and corrupts structure.sql.
+**请勿运行 `RAILS_ENV=test bin/rails db:migrate`** — `bin/test-lane` 已在内部调用 `db:test:prepare`，它会将架构加载到正确的 lane 数据库中。在没有 INSTANCE 的情况下运行裸测试迁移会命中孤立数据库并损坏 structure.sql。
 
-Run both test suites in parallel:
+并行运行两个测试套件：
 
 ```bash
 bin/test-lane 2>&1 | tee /tmp/ship_tests.txt &
@@ -81,210 +79,210 @@ npm run test 2>&1 | tee /tmp/ship_vitest.txt &
 wait
 ```
 
-After both complete, read the output files and check pass/fail.
+两者都完成后，读取输出文件并检查通过/失败。
 
-**If any test fails:** Show the failures and **STOP**. Do not proceed.
+**如果任何测试失败：** 显示失败并**停止**。不要继续。
 
-**If all pass:** Continue silently — just note the counts briefly.
+**如果全部通过：** 静默继续 — 只需简要记录数量。
 
 ---
 
-## Step 3.25: Eval Suites (conditional)
+## 第 3.25 步：评估套件（有条件）
 
-Evals are mandatory when prompt-related files change. Skip this step entirely if no prompt files are in the diff.
+当提示相关文件更改时，评估是强制性的。如果差异中没有提示文件，则完全跳过此步骤。
 
-**1. Check if the diff touches prompt-related files:**
+**1. 检查差异是否涉及提示相关文件：**
 
 ```bash
 git diff origin/main --name-only
 ```
 
-Match against these patterns (from CLAUDE.md):
+匹配以下模式（来自 CLAUDE.md）：
 - `app/services/*_prompt_builder.rb`
-- `app/services/*_generation_service.rb`, `*_writer_service.rb`, `*_designer_service.rb`
-- `app/services/*_evaluator.rb`, `*_scorer.rb`, `*_classifier_service.rb`, `*_analyzer.rb`
-- `app/services/concerns/*voice*.rb`, `*writing*.rb`, `*prompt*.rb`, `*token*.rb`
-- `app/services/chat_tools/*.rb`, `app/services/x_thread_tools/*.rb`
+- `app/services/*_generation_service.rb`、`*_writer_service.rb`、`*_designer_service.rb`
+- `app/services/*_evaluator.rb`、`*_scorer.rb`、`*_classifier_service.rb`、`*_analyzer.rb`
+- `app/services/concerns/*voice*.rb`、`*writing*.rb`、`*prompt*.rb`、`*token*.rb`
+- `app/services/chat_tools/*.rb`、`app/services/x_thread_tools/*.rb`
 - `config/system_prompts/*.txt`
-- `test/evals/**/*` (eval infrastructure changes affect all suites)
+- `test/evals/**/*`（评估基础设施更改会影响所有套件）
 
-**If no matches:** Print "No prompt-related files changed — skipping evals." and continue to Step 3.5.
+**如果没有匹配项：** 打印"No prompt-related files changed — skipping evals." 并继续到第 3.5 步。
 
-**2. Identify affected eval suites:**
+**2. 识别受影响的评估套件：**
 
-Each eval runner (`test/evals/*_eval_runner.rb`) declares `PROMPT_SOURCE_FILES` listing which source files affect it. Grep these to find which suites match the changed files:
+每个评估运行器（`test/evals/*_eval_runner.rb`）声明 `PROMPT_SOURCE_FILES`，列出影响它的源文件。对这些进行 grep 查找与更改文件匹配的套件：
 
 ```bash
 grep -l "changed_file_basename" test/evals/*_eval_runner.rb
 ```
 
-Map runner → test file: `post_generation_eval_runner.rb` → `post_generation_eval_test.rb`.
+映射运行器 → 测试文件：`post_generation_eval_runner.rb` → `post_generation_eval_test.rb`。
 
-**Special cases:**
-- Changes to `test/evals/judges/*.rb`, `test/evals/support/*.rb`, or `test/evals/fixtures/` affect ALL suites that use those judges/support files. Check imports in the eval test files to determine which.
-- Changes to `config/system_prompts/*.txt` — grep eval runners for the prompt filename to find affected suites.
-- If unsure which suites are affected, run ALL suites that could plausibly be impacted. Over-testing is better than missing a regression.
+**特殊情况：**
+- `test/evals/judges/*.rb`、`test/evals/support/*.rb` 或 `test/evals/fixtures/` 的更改会影响所有使用这些判断器/支持文件的套件。检查评估测试文件中的导入以确定是哪些。
+- `config/system_prompts/*.txt` 的更改 — 在评估运行器中 grep 提示文件名以查找受影响的套件。
+- 如果不确定哪些套件受影响，运行所有可能受影响的套件。过度测试比遗漏回归更好。
 
-**3. Run affected suites at `EVAL_JUDGE_TIER=full`:**
+**3. 在 `EVAL_JUDGE_TIER=full` 下运行受影响的套件：**
 
-`/ship` is a pre-merge gate, so always use full tier (Sonnet structural + Opus persona judges).
+`/ship` 是一个预合并关卡，因此始终使用完整层级（Sonnet 结构 + Opus 角色判断器）。
 
 ```bash
 EVAL_JUDGE_TIER=full EVAL_VERBOSE=1 bin/test-lane --eval test/evals/<suite>_eval_test.rb 2>&1 | tee /tmp/ship_evals.txt
 ```
 
-If multiple suites need to run, run them sequentially (each needs a test lane). If the first suite fails, stop immediately — don't burn API cost on remaining suites.
+如果需要运行多个套件，请顺序运行它们（每个都需要一个测试 lane）。如果第一个套件失败，立即停止 — 不要在剩余套件上消耗 API 成本。
 
-**4. Check results:**
+**4. 检查结果：**
 
-- **If any eval fails:** Show the failures, the cost dashboard, and **STOP**. Do not proceed.
-- **If all pass:** Note pass counts and cost. Continue to Step 3.5.
+- **如果任何评估失败：** 显示失败、成本仪表板，并**停止**。不要继续。
+- **如果全部通过：** 记录通过数量和成本。继续到第 3.5 步。
 
-**5. Save eval output** — include eval results and cost dashboard in the PR body (Step 8).
+**5. 保存评估输出** — 在 PR 正文中包含评估结果和成本仪表板（第 8 步）。
 
-**Tier reference (for context — /ship always uses `full`):**
-| Tier | When | Speed (cached) | Cost |
-|------|------|----------------|------|
-| `fast` (Haiku) | Dev iteration, smoke tests | ~5s (14x faster) | ~$0.07/run |
-| `standard` (Sonnet) | Default dev, `bin/test-lane --eval` | ~17s (4x faster) | ~$0.37/run |
-| `full` (Opus persona) | **`/ship` and pre-merge** | ~72s (baseline) | ~$1.27/run |
-
----
-
-## Step 3.5: Pre-Landing Review
-
-Review the diff for structural issues that tests don't catch.
-
-1. Read `.claude/skills/review/checklist.md`. If the file cannot be read, **STOP** and report the error.
-
-2. Run `git diff origin/main` to get the full diff (scoped to feature changes against the freshly-fetched remote main).
-
-3. Apply the review checklist in two passes:
-   - **Pass 1 (CRITICAL):** SQL & Data Safety, LLM Output Trust Boundary
-   - **Pass 2 (INFORMATIONAL):** All remaining categories
-
-4. **Always output ALL findings** — both critical and informational. The user must see every issue found.
-
-5. Output a summary header: `Pre-Landing Review: N issues (X critical, Y informational)`
-
-6. **If CRITICAL issues found:** For EACH critical issue, use a separate AskUserQuestion with:
-   - The problem (`file:line` + description)
-   - Your recommended fix
-   - Options: A) Fix it now (recommend), B) Acknowledge and ship anyway, C) It's a false positive — skip
-   After resolving all critical issues: if the user chose A (fix) on any issue, apply the recommended fixes, then commit only the fixed files by name (`git add <fixed-files> && git commit -m "fix: apply pre-landing review fixes"`), then **STOP** and tell the user to run `/ship` again to re-test with the fixes applied. If the user chose only B (acknowledge) or C (false positive) on all issues, continue with Step 4.
-
-7. **If only non-critical issues found:** Output them and continue. They will be included in the PR body at Step 8.
-
-8. **If no issues found:** Output `Pre-Landing Review: No issues found.` and continue.
-
-Save the review output — it goes into the PR body in Step 8.
+**层级参考（供参考 — /ship 始终使用 `full`）：**
+| 层级 | 何时使用 | 速度（缓存） | 成本 |
+|------|----------|--------------|------|
+| `fast` (Haiku) | 开发迭代、冒烟测试 | ~5s（快 14 倍）| ~$0.07/次 |
+| `standard` (Sonnet) | 默认开发、`bin/test-lane --eval` | ~17s（快 4 倍）| ~$0.37/次 |
+| `full` (Opus 角色) | **`/ship` 和预合并** | ~72s（基线）| ~$1.27/次 |
 
 ---
 
-## Step 3.75: Address Greptile review comments (if PR exists)
+## 第 3.5 步：前置审查
 
-Read `.claude/skills/review/greptile-triage.md` and follow the fetch, filter, and classify steps.
+审查差异以查找测试未捕获的结构性问题。
 
-**If no PR exists, `gh` fails, API returns an error, or there are zero Greptile comments:** Skip this step silently. Continue to Step 4.
+1. 读取 `.claude/skills/review/checklist.md`。如果无法读取文件，**停止**并报告错误。
 
-**If Greptile comments are found:**
+2. 运行 `git diff origin/main` 以获取完整差异（范围限定为针对刚刚获取的远程 main 的特性更改）。
 
-Include a Greptile summary in your output: `+ N Greptile comments (X valid, Y fixed, Z FP)`
+3. 分两次应用审查清单：
+   - **第 1 轮（严重）：** SQL 和数据安全、LLM 输出信任边界
+   - **第 2 轮（信息性）：** 所有剩余类别
 
-For each classified comment:
+4. **始终输出所有发现** — 包括严重和信息性的。用户必须看到发现的每个问题。
 
-**VALID & ACTIONABLE:** Use AskUserQuestion with:
-- The comment (file:line or [top-level] + body summary + permalink URL)
-- Your recommended fix
-- Options: A) Fix now (recommended), B) Acknowledge and ship anyway, C) It's a false positive
-- If user chooses A: apply the fix, commit the fixed files (`git add <fixed-files> && git commit -m "fix: address Greptile review — <brief description>"`), reply to the comment (`"Fixed in <commit-sha>."`), and save to `~/.gstack/greptile-history.md` (type: fix).
-- If user chooses C: reply explaining the false positive, save to history (type: fp).
+5. 输出摘要标题：`Pre-Landing Review: N issues (X critical, Y informational)`
 
-**VALID BUT ALREADY FIXED:** Reply acknowledging the catch — no AskUserQuestion needed:
-- Post reply: `"Good catch — already fixed in <commit-sha>."`
-- Save to `~/.gstack/greptile-history.md` (type: already-fixed)
+6. **如果发现严重问题：** 对于每个严重问题，使用单独的 AskUserQuestion，包含：
+   - 问题（`file:line` + 描述）
+   - 你推荐的修复方案
+   - 选项：A) 立即修复（推荐），B) 确认但仍发布，C) 这是误报 — 跳过
+   解决所有严重问题后：如果用户对任何问题选择了 A（修复），应用推荐的修复，然后仅按名称提交修复的文件（`git add <fixed-files> && git commit -m "fix: apply pre-landing review fixes"`），然后**停止**并告诉用户再次运行 `/ship` 以在应用修复后重新测试。如果用户对所有问题仅选择了 B（确认）或 C（误报），继续执行第 4 步。
 
-**FALSE POSITIVE:** Use AskUserQuestion:
-- Show the comment and why you think it's wrong (file:line or [top-level] + body summary + permalink URL)
-- Options:
-  - A) Reply to Greptile explaining the false positive (recommended if clearly wrong)
-  - B) Fix it anyway (if trivial)
-  - C) Ignore silently
-- If user chooses A: post reply using the appropriate API from the triage doc, save to history (type: fp)
+7. **如果仅发现非严重问题：** 输出它们并继续。它们将在第 8 步包含在 PR 正文中。
 
-**SUPPRESSED:** Skip silently — these are known false positives from previous triage.
+8. **如果未发现问题：** 输出 `Pre-Landing Review: No issues found.` 并继续。
 
-**After all comments are resolved:** If any fixes were applied, the tests from Step 3 are now stale. **Re-run tests** (Step 3) before continuing to Step 4. If no fixes were applied, continue to Step 4.
+保存审查输出 — 它会在第 8 步进入 PR 正文。
 
 ---
 
-## Step 4: Version bump (auto-decide)
+## 第 3.75 步：处理 Greptile 审查评论（如果 PR 存在）
 
-1. Read the current `VERSION` file (4-digit format: `MAJOR.MINOR.PATCH.MICRO`)
+读取 `.claude/skills/review/greptile-triage.md` 并按照获取、筛选和分类步骤操作。
 
-2. **Auto-decide the bump level based on the diff:**
-   - Count lines changed (`git diff origin/main...HEAD --stat | tail -1`)
-   - **MICRO** (4th digit): < 50 lines changed, trivial tweaks, typos, config
-   - **PATCH** (3rd digit): 50+ lines changed, bug fixes, small-medium features
-   - **MINOR** (2nd digit): **ASK the user** — only for major features or significant architectural changes
-   - **MAJOR** (1st digit): **ASK the user** — only for milestones or breaking changes
+**如果不存在 PR、`gh` 失败、API 返回错误或 Greptile 评论为零：** 静默跳过此步骤。继续执行第 4 步。
 
-3. Compute the new version:
-   - Bumping a digit resets all digits to its right to 0
-   - Example: `0.19.1.0` + PATCH → `0.19.2.0`
+**如果发现 Greptile 评论：**
 
-4. Write the new version to the `VERSION` file.
+在输出中包含 Greptile 摘要：`+ N Greptile comments (X valid, Y fixed, Z FP)`
 
----
+对于每个分类的评论：
 
-## Step 5: CHANGELOG (auto-generate)
+**有效且可操作：** 使用 AskUserQuestion，包含：
+- 评论（file:line 或 [top-level] + 正文摘要 + 永久链接 URL）
+- 你推荐的修复方案
+- 选项：A) 立即修复（推荐），B) 确认但仍发布，C) 这是误报
+- 如果用户选择 A：应用修复，提交修复的文件（`git add <fixed-files> && git commit -m "fix: address Greptile review — <brief description>"`），回复评论（`"Fixed in <commit-sha>."`），并保存到 `~/.gstack/greptile-history.md`（类型：fix）。
+- 如果用户选择 C：回复解释误报，保存到历史记录（类型：fp）。
 
-1. Read `CHANGELOG.md` header to know the format.
+**有效但已修复：** 回复确认发现 — 无需 AskUserQuestion：
+- 发布回复：`"Good catch — already fixed in <commit-sha>."`
+- 保存到 `~/.gstack/greptile-history.md`（类型：already-fixed）
 
-2. Auto-generate the entry from **ALL commits on the branch** (not just recent ones):
-   - Use `git log main..HEAD --oneline` to see every commit being shipped
-   - Use `git diff main...HEAD` to see the full diff against main
-   - The CHANGELOG entry must be comprehensive of ALL changes going into the PR
-   - If existing CHANGELOG entries on the branch already cover some commits, replace them with one unified entry for the new version
-   - Categorize changes into applicable sections:
-     - `### Added` — new features
-     - `### Changed` — changes to existing functionality
-     - `### Fixed` — bug fixes
-     - `### Removed` — removed features
-   - Write concise, descriptive bullet points
-   - Insert after the file header (line 5), dated today
-   - Format: `## [X.Y.Z.W] - YYYY-MM-DD`
+**误报：** 使用 AskUserQuestion：
+- 显示评论以及你认为它错误的原因（file:line 或 [top-level] + 正文摘要 + 永久链接 URL）
+- 选项：
+  - A) 向 Greptile 回复解释误报（如果明显错误则推荐）
+  - B) 无论如何都修复它（如果是微不足道的）
+  - C) 静默忽略
+- 如果用户选择 A：使用分类文档中的适当 API 发布回复，保存到历史记录（类型：fp）
 
-**Do NOT ask the user to describe changes.** Infer from the diff and commit history.
+**已抑制：** 静默跳过 — 这些是先前分类中已知的误报。
+
+**解决所有评论后：** 如果应用了任何修复，第 3 步的测试现在已过时。在继续执行第 4 步之前**重新运行测试**（第 3 步）。如果未应用任何修复，继续执行第 4 步。
 
 ---
 
-## Step 6: Commit (bisectable chunks)
+## 第 4 步：版本提升（自动决定）
 
-**Goal:** Create small, logical commits that work well with `git bisect` and help LLMs understand what changed.
+1. 读取当前的 `VERSION` 文件（4 位格式：`MAJOR.MINOR.PATCH.MICRO`）
 
-1. Analyze the diff and group changes into logical commits. Each commit should represent **one coherent change** — not one file, but one logical unit.
+2. **根据差异自动决定提升级别：**
+   - 计算更改的行数（`git diff origin/main...HEAD --stat | tail -1`）
+   - **MICRO**（第 4 位）：< 50 行更改，琐碎调整、拼写错误、配置
+   - **PATCH**（第 3 位）：50+ 行更改，错误修复、中小型特性
+   - **MINOR**（第 2 位）：**询问用户** — 仅用于主要特性或重大架构更改
+   - **MAJOR**（第 1 位）：**询问用户** — 仅用于里程碑或破坏性更改
 
-2. **Commit ordering** (earlier commits first):
-   - **Infrastructure:** migrations, config changes, route additions
-   - **Models & services:** new models, services, concerns (with their tests)
-   - **Controllers & views:** controllers, views, JS/React components (with their tests)
-   - **VERSION + CHANGELOG:** always in the final commit
+3. 计算新版本：
+   - 提升一位数字会将其右侧的所有数字重置为 0
+   - 示例：`0.19.1.0` + PATCH → `0.19.2.0`
 
-3. **Rules for splitting:**
-   - A model and its test file go in the same commit
-   - A service and its test file go in the same commit
-   - A controller, its views, and its test go in the same commit
-   - Migrations are their own commit (or grouped with the model they support)
-   - Config/route changes can group with the feature they enable
-   - If the total diff is small (< 50 lines across < 4 files), a single commit is fine
+4. 将新版本写入 `VERSION` 文件。
 
-4. **Each commit must be independently valid** — no broken imports, no references to code that doesn't exist yet. Order commits so dependencies come first.
+---
 
-5. Compose each commit message:
-   - First line: `<type>: <summary>` (type = feat/fix/chore/refactor/docs)
-   - Body: brief description of what this commit contains
-   - Only the **final commit** (VERSION + CHANGELOG) gets the version tag and co-author trailer:
+## 第 5 步：CHANGELOG（自动生成）
+
+1. 读取 `CHANGELOG.md` 标题以了解格式。
+
+2. 从**分支上的所有提交**（不只是最近的）自动生成条目：
+   - 使用 `git log main..HEAD --oneline` 查看正在发布的每个提交
+   - 使用 `git diff main...HEAD` 查看针对 main 的完整差异
+   - CHANGELOG 条目必须全面涵盖进入 PR 的所有更改
+   - 如果分支上现有的 CHANGELOG 条目已覆盖某些提交，则用新的统一条目替换它们
+   - 将更改分类到适用的部分：
+     - `### Added` — 新特性
+     - `### Changed` — 对现有功能的更改
+     - `### Fixed` — 错误修复
+     - `### Removed` — 已移除的特性
+   - 编写简洁、描述性的要点
+   - 插入在文件标题（第 5 行）之后，标注今天的日期
+   - 格式：`## [X.Y.Z.W] - YYYY-MM-DD`
+
+**请勿要求用户描述更改。** 从差异和提交历史中推断。
+
+---
+
+## 第 6 步：提交（可二分查找的块）
+
+**目标：** 创建小的、逻辑的提交，与 `git bisect` 配合良好并帮助 LLM 理解更改内容。
+
+1. 分析差异并将更改分组为逻辑提交。每个提交应代表**一个连贯的更改** — 不是一个文件，而是一个逻辑单元。
+
+2. **提交顺序**（较早的提交在前）：
+   - **基础设施：** 迁移、配置更改、路由添加
+   - **模型和服务：** 新模型、服务、关注点（及其测试）
+   - **控制器和视图：** 控制器、视图、JS/React 组件（及其测试）
+   - **VERSION + CHANGELOG：** 始终在最后的提交中
+
+3. **拆分规则：**
+   - 模型及其测试文件在同一个提交中
+   - 服务及其测试文件在同一个提交中
+   - 控制器、其视图和其测试在同一个提交中
+   - 迁移是自己的提交（或与其支持的模型分组）
+   - 配置/路由更改可以与其启用的特性分组
+   - 如果总差异很小（< 4 个文件中的 < 50 行），单个提交即可
+
+4. **每个提交必须独立有效** — 没有中断的导入，没有对尚不存在的代码的引用。排序提交以使依赖项优先。
+
+5. 撰写每个提交消息：
+   - 第一行：`<type>: <summary>`（type = feat/fix/chore/refactor/docs）
+   - 正文：此提交包含内容的简要描述
+   - 只有**最后的提交**（VERSION + CHANGELOG）获得版本标签和合著者尾部：
 
 ```bash
 git commit -m "$(cat <<'EOF'
@@ -297,9 +295,9 @@ EOF
 
 ---
 
-## Step 7: Push
+## 第 7 步：推送
 
-Push to the remote with upstream tracking:
+推送到远程并设置上游跟踪：
 
 ```bash
 git push -u origin <branch-name>
@@ -307,46 +305,46 @@ git push -u origin <branch-name>
 
 ---
 
-## Step 8: Create PR
+## 第 8 步：创建 PR
 
-Create a pull request using `gh`:
+使用 `gh` 创建拉取请求：
 
 ```bash
 gh pr create --title "<type>: <summary>" --body "$(cat <<'EOF'
 ## Summary
-<bullet points from CHANGELOG>
+<来自 CHANGELOG 的要点>
 
 ## Pre-Landing Review
-<findings from Step 3.5, or "No issues found.">
+<第 3.5 步的发现，或"No issues found.">
 
 ## Eval Results
-<If evals ran: suite names, pass/fail counts, cost dashboard summary. If skipped: "No prompt-related files changed — evals skipped.">
+<如果运行了评估：套件名称、通过/失败数量、成本仪表板摘要。如果跳过："No prompt-related files changed — evals skipped.">
 
 ## Greptile Review
-<If Greptile comments were found: bullet list with [FIXED] / [FALSE POSITIVE] / [ALREADY FIXED] tag + one-line summary per comment>
-<If no Greptile comments found: "No Greptile comments.">
-<If no PR existed during Step 3.75: omit this section entirely>
+<如果发现 Greptile 评论：要点列表，带有 [FIXED] / [FALSE POSITIVE] / [ALREADY FIXED] 标签 + 每个评论的一行摘要>
+<如果未发现 Greptile 评论："No Greptile comments.">
+<如果在第 3.75 步期间不存在 PR：完全省略此部分>
 
 ## Test plan
-- [x] All Rails tests pass (N runs, 0 failures)
-- [x] All Vitest tests pass (N tests)
+- [x] 所有 Rails 测试通过（N 次运行，0 个失败）
+- [x] 所有 Vitest 测试通过（N 个测试）
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
 )"
 ```
 
-**Output the PR URL** — this should be the final output the user sees.
+**输出 PR URL** — 这应该是用户看到的最终输出。
 
 ---
 
-## Important Rules
+## 重要规则
 
-- **Never skip tests.** If tests fail, stop.
-- **Never skip the pre-landing review.** If checklist.md is unreadable, stop.
-- **Never force push.** Use regular `git push` only.
-- **Never ask for confirmation** except for MINOR/MAJOR version bumps and CRITICAL review findings (one AskUserQuestion per critical issue with fix recommendation).
-- **Always use the 4-digit version format** from the VERSION file.
-- **Date format in CHANGELOG:** `YYYY-MM-DD`
-- **Split commits for bisectability** — each commit = one logical change.
-- **The goal is: user says `/ship`, next thing they see is the review + PR URL.**
+- **永远不要跳过测试。** 如果测试失败，停止。
+- **永远不要跳过前置审查。** 如果 checklist.md 不可读，停止。
+- **永远不要强制推送。** 仅使用常规 `git push`。
+- **永远不要请求确认**，除了 MINOR/MAJOR 版本提升和严重审查发现（每个严重问题一个 AskUserQuestion，带有修复建议）。
+- **始终使用 VERSION 文件中的 4 位版本格式。**
+- **CHANGELOG 中的日期格式：** `YYYY-MM-DD`
+- **为二分可查找性拆分提交** — 每个提交 = 一个逻辑更改。
+- **目标是：用户说 `/ship`，他们接下来看到的是审查 + PR URL。**

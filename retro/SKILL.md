@@ -2,9 +2,9 @@
 name: retro
 version: 2.0.0
 description: |
-  Weekly engineering retrospective. Analyzes commit history, work patterns,
-  and code quality metrics with persistent history and trend tracking.
-  Team-aware: breaks down per-person contributions with praise and growth areas.
+  每周工程回顾。分析提交历史、工作模式和代码质量指标，
+  具有持久历史和趋势跟踪。团队感知：按个人贡献细分，
+  带有赞扬和成长领域。
 allowed-tools:
   - Bash
   - Read
@@ -13,158 +13,158 @@ allowed-tools:
   - AskUserQuestion
 ---
 
-## Update Check (run first)
+## 更新检查（首先运行）
 
 ```bash
 _UPD=$(~/.claude/skills/gstack/bin/gstack-update-check 2>/dev/null || .claude/skills/gstack/bin/gstack-update-check 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD"
 ```
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` and follow the "Inline upgrade flow" (AskUserQuestion → upgrade if yes, `touch ~/.gstack/last-update-check` if no). If `JUST_UPGRADED <from> <to>`: tell user "Running gstack v{to} (just updated!)" and continue.
+如果输出显示 `UPGRADE_AVAILABLE <old> <new>`：读取 `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` 并遵循"内联升级流程"（AskUserQuestion → 如果选是则升级，如果选否则 `touch ~/.gstack/last-update-check`）。如果是 `JUST_UPGRADED <from> <to>`：告诉用户"正在运行 gstack v{to}（刚刚更新！）"并继续。
 
-# /retro — Weekly Engineering Retrospective
+# /retro — 每周工程回顾
 
-Generates a comprehensive engineering retrospective analyzing commit history, work patterns, and code quality metrics. Team-aware: identifies the user running the command, then analyzes every contributor with per-person praise and growth opportunities. Designed for a senior IC/CTO-level builder using Claude Code as a force multiplier.
+生成全面的工程回顾，分析提交历史、工作模式和代码质量指标。团队感知：识别运行命令的用户，然后分析每个贡献者，带有个人赞扬和成长机会。为使用 Claude Code 作为力量倍增器的高级 IC/CTO 级构建者设计。
 
-## User-invocable
-When the user types `/retro`, run this skill.
+## 用户可调用
+当用户键入 `/retro` 时，运行此 skill。
 
-## Arguments
-- `/retro` — default: last 7 days
-- `/retro 24h` — last 24 hours
-- `/retro 14d` — last 14 days
-- `/retro 30d` — last 30 days
-- `/retro compare` — compare current window vs prior same-length window
-- `/retro compare 14d` — compare with explicit window
+## 参数
+- `/retro` — 默认：最近 7 天
+- `/retro 24h` — 最近 24 小时
+- `/retro 14d` — 最近 14 天
+- `/retro 30d` — 最近 30 天
+- `/retro compare` — 比较当前窗口与先前相同长度的窗口
+- `/retro compare 14d` — 使用显式窗口比较
 
-## Instructions
+## 说明
 
-Parse the argument to determine the time window. Default to 7 days if no argument given. Use `--since="N days ago"`, `--since="N hours ago"`, or `--since="N weeks ago"` (for `w` units) for git log queries. All times should be reported in **Pacific time** (use `TZ=America/Los_Angeles` when converting timestamps).
+解析参数以确定时间窗口。如果未给出参数，默认为 7 天。对于 git log 查询，使用 `--since="N days ago"`、`--since="N hours ago"` 或 `--since="N weeks ago"`（对于 `w` 单位）。所有时间都应以 **太平洋时间** 报告（转换时间戳时使用 `TZ=America/Los_Angeles`）。
 
-**Argument validation:** If the argument doesn't match a number followed by `d`, `h`, or `w`, the word `compare`, or `compare` followed by a number and `d`/`h`/`w`, show this usage and stop:
+**参数验证：** 如果参数与数字后跟 `d`、`h` 或 `w`、单词 `compare` 或 `compare` 后跟数字和 `d`/`h`/`w` 不匹配，显示此用法并停止：
 ```
-Usage: /retro [window]
-  /retro              — last 7 days (default)
-  /retro 24h          — last 24 hours
-  /retro 14d          — last 14 days
-  /retro 30d          — last 30 days
-  /retro compare      — compare this period vs prior period
-  /retro compare 14d  — compare with explicit window
+用法：/retro [窗口]
+  /retro              — 最近 7 天（默认）
+  /retro 24h          — 最近 24 小时
+  /retro 14d          — 最近 14 天
+  /retro 30d          — 最近 30 天
+  /retro compare      — 比较此时期与先前时期
+  /retro compare 14d  — 使用显式窗口比较
 ```
 
-### Step 1: Gather Raw Data
+### 步骤 1：收集原始数据
 
-First, fetch origin and identify the current user:
+首先，获取 origin 并识别当前用户：
 ```bash
 git fetch origin main --quiet
-# Identify who is running the retro
+# 识别谁在运行回顾
 git config user.name
 git config user.email
 ```
 
-The name returned by `git config user.name` is **"you"** — the person reading this retro. All other authors are teammates. Use this to orient the narrative: "your" commits vs teammate contributions.
+`git config user.name` 返回的名称是 **"你"**——阅读此回顾的人。所有其他作者都是团队成员。使用此来定位叙述："你的"提交与团队成员贡献。
 
-Run ALL of these git commands in parallel (they are independent):
+并行运行所有这些 git 命令（它们是独立的）：
 
 ```bash
-# 1. All commits in window with timestamps, subject, hash, AUTHOR, files changed, insertions, deletions
-git log origin/main --since="<window>" --format="%H|%aN|%ae|%ai|%s" --shortstat
+# 1. 窗口中的所有提交，带有时间戳、主题、哈希、作者、更改的文件、插入、删除
+git log origin/main --since="<窗口>" --format="%H|%aN|%ae|%ai|%s" --shortstat
 
-# 2. Per-commit test vs total LOC breakdown with author
-#    Each commit block starts with COMMIT:<hash>|<author>, followed by numstat lines.
-#    Separate test files (matching test/|spec/|__tests__/) from production files.
-git log origin/main --since="<window>" --format="COMMIT:%H|%aN" --numstat
+# 2. 按作者划分的每次提交测试与总 LOC 细分
+#    每个提交块以 COMMIT:<hash>|<author> 开头，后跟 numstat 行。
+#    将测试文件（匹配 test/|spec/|__tests__/）与生产文件分开。
+git log origin/main --since="<窗口>" --format="COMMIT:%H|%aN" --numstat
 
-# 3. Commit timestamps for session detection and hourly distribution (with author)
-#    Use TZ=America/Los_Angeles for Pacific time conversion
-TZ=America/Los_Angeles git log origin/main --since="<window>" --format="%at|%aN|%ai|%s" | sort -n
+# 3. 用于会话检测和每小时分布的提交时间戳（带作者）
+#    使用 TZ=America/Los_Angeles 进行太平洋时间转换
+TZ=America/Los_Angeles git log origin/main --since="<窗口>" --format="%at|%aN|%ai|%s" | sort -n
 
-# 4. Files most frequently changed (hotspot analysis)
-git log origin/main --since="<window>" --format="" --name-only | grep -v '^$' | sort | uniq -c | sort -rn
+# 4. 最常更改的文件（热点分析）
+git log origin/main --since="<窗口>" --format="" --name-only | grep -v '^$' | sort | uniq -c | sort -rn
 
-# 5. PR numbers from commit messages (extract #NNN patterns)
-git log origin/main --since="<window>" --format="%s" | grep -oE '#[0-9]+' | sed 's/^#//' | sort -n | uniq | sed 's/^/#/'
+# 5. 来自提交消息的 PR 编号（提取 #NNN 模式）
+git log origin/main --since="<窗口>" --format="%s" | grep -oE '#[0-9]+' | sed 's/^#//' | sort -n | uniq | sed 's/^/#/'
 
-# 6. Per-author file hotspots (who touches what)
-git log origin/main --since="<window>" --format="AUTHOR:%aN" --name-only
+# 6. 按作者划分的文件热点（谁接触什么）
+git log origin/main --since="<窗口>" --format="AUTHOR:%aN" --name-only
 
-# 7. Per-author commit counts (quick summary)
-git shortlog origin/main --since="<window>" -sn --no-merges
+# 7. 按作者划分的提交计数（快速摘要）
+git shortlog origin/main --since="<窗口>" -sn --no-merges
 
-# 8. Greptile triage history (if available)
+# 8. Greptile 分类历史（如果可用）
 cat ~/.gstack/greptile-history.md 2>/dev/null || true
 ```
 
-### Step 2: Compute Metrics
+### 步骤 2：计算指标
 
-Calculate and present these metrics in a summary table:
+在摘要表中计算并呈现这些指标：
 
-| Metric | Value |
+| 指标 | 值 |
 |--------|-------|
-| Commits to main | N |
-| Contributors | N |
-| PRs merged | N |
-| Total insertions | N |
-| Total deletions | N |
-| Net LOC added | N |
-| Test LOC (insertions) | N |
-| Test LOC ratio | N% |
-| Version range | vX.Y.Z.W → vX.Y.Z.W |
-| Active days | N |
-| Detected sessions | N |
-| Avg LOC/session-hour | N |
-| Greptile signal | N% (Y catches, Z FPs) |
+| 到 main 的提交数 | N |
+| 贡献者 | N |
+| 合并的 PR 数 | N |
+| 总插入数 | N |
+| 总删除数 | N |
+| 净新增 LOC | N |
+| 测试 LOC（插入） | N |
+| 测试 LOC 比率 | N% |
+| 版本范围 | vX.Y.Z.W → vX.Y.Z.W |
+| 活动天数 | N |
+| 检测到的会话数 | N |
+| 平均 LOC/会话小时 | N |
+| Greptile 信号 | N%（Y 个捕获，Z 个误报） |
 
-Then show a **per-author leaderboard** immediately below:
+然后在下方立即显示 **按作者排行榜**：
 
 ```
-Contributor         Commits   +/-          Top area
-You (garry)              32   +2400/-300   browse/
+贡献者         提交数   +/-          首要领域
+你（garry）              32   +2400/-300   browse/
 alice                    12   +800/-150    app/services/
 bob                       3   +120/-40     tests/
 ```
 
-Sort by commits descending. The current user (from `git config user.name`) always appears first, labeled "You (name)".
+按提交数降序排序。当前用户（来自 `git config user.name`）始终首先出现，标记为"你（姓名）"。
 
-**Greptile signal (if history exists):** Read `~/.gstack/greptile-history.md` (fetched in Step 1, command 8). Filter entries within the retro time window by date. Count entries by type: `fix`, `fp`, `already-fixed`. Compute signal ratio: `(fix + already-fixed) / (fix + already-fixed + fp)`. If no entries exist in the window or the file doesn't exist, skip the Greptile metric row. Skip unparseable lines silently.
+**Greptile 信号（如果历史存在）：** 读取 `~/.gstack/greptile-history.md`（在步骤 1 的命令 8 中获取）。按日期过滤回顾时间窗口内的条目。按类型计数条目：`fix`、`fp`、`already-fixed`。计算信号比率：`(fix + already-fixed) / (fix + already-fixed + fp)`。如果窗口中没有条目或文件不存在，跳过 Greptile 指标行。静默跳过不可解析的行。
 
-### Step 3: Commit Time Distribution
+### 步骤 3：提交时间分布
 
-Show hourly histogram in Pacific time using bar chart:
+使用条形图显示太平洋时间的每小时直方图：
 
 ```
-Hour  Commits  ████████████████
+小时  提交数  ████████████████
  00:    4      ████
  07:    5      █████
  ...
 ```
 
-Identify and call out:
-- Peak hours
-- Dead zones
-- Whether pattern is bimodal (morning/evening) or continuous
-- Late-night coding clusters (after 10pm)
+识别并指出：
+- 高峰小时
+- 死区
+- 模式是双峰（早上/晚上）还是连续
+- 深夜编码集群（晚上 10 点后）
 
-### Step 4: Work Session Detection
+### 步骤 4：工作会话检测
 
-Detect sessions using **45-minute gap** threshold between consecutive commits. For each session report:
-- Start/end time (Pacific)
-- Number of commits
-- Duration in minutes
+使用连续提交之间的 **45 分钟间隔** 阈值检测会话。对于每个会话报告：
+- 开始/结束时间（太平洋）
+- 提交数
+- 持续时间（分钟）
 
-Classify sessions:
-- **Deep sessions** (50+ min)
-- **Medium sessions** (20-50 min)
-- **Micro sessions** (<20 min, typically single-commit fire-and-forget)
+将会话分类：
+- **深度会话**（50+ 分钟）
+- **中等会话**（20-50 分钟）
+- **微型会话**（<20 分钟，通常是单提交即发即弃）
 
-Calculate:
-- Total active coding time (sum of session durations)
-- Average session length
-- LOC per hour of active time
+计算：
+- 总活动编码时间（会话持续时间总和）
+- 平均会话长度
+- 每活动时间小时的 LOC
 
-### Step 5: Commit Type Breakdown
+### 步骤 5：提交类型细分
 
-Categorize by conventional commit prefix (feat/fix/refactor/test/chore/docs). Show as percentage bar:
+按常规提交前缀（feat/fix/refactor/test/chore/docs）分类。显示为百分比条：
 
 ```
 feat:     20  (40%)  ████████████████████
@@ -172,118 +172,118 @@ fix:      27  (54%)  ███████████████████�
 refactor:  2  ( 4%)  ██
 ```
 
-Flag if fix ratio exceeds 50% — this signals a "ship fast, fix fast" pattern that may indicate review gaps.
+如果修复比率超过 50% 则标记——这暗示了"快速发布，快速修复"模式，可能表明评审差距。
 
-### Step 6: Hotspot Analysis
+### 步骤 6：热点分析
 
-Show top 10 most-changed files. Flag:
-- Files changed 5+ times (churn hotspots)
-- Test files vs production files in the hotspot list
-- VERSION/CHANGELOG frequency (version discipline indicator)
+显示前 10 个最常更改的文件。标记：
+- 更改 5+ 次的文件（ churn 热点）
+- 热点列表中的测试文件与生产文件
+- VERSION/CHANGELOG 频率（版本纪律指标）
 
-### Step 7: PR Size Distribution
+### 步骤 7：PR 大小分布
 
-From commit diffs, estimate PR sizes and bucket them:
-- **Small** (<100 LOC)
-- **Medium** (100-500 LOC)
-- **Large** (500-1500 LOC)
-- **XL** (1500+ LOC) — flag these with file counts
+从提交差异中，估计 PR 大小并将它们分组：
+- **小**（<100 LOC）
+- **中**（100-500 LOC）
+- **大**（500-1500 LOC）
+- **超大**（1500+ LOC）——用文件计数标记这些
 
-### Step 8: Focus Score + Ship of the Week
+### 步骤 8：专注分数 + 本周最佳发布
 
-**Focus score:** Calculate the percentage of commits touching the single most-changed top-level directory (e.g., `app/services/`, `app/views/`). Higher score = deeper focused work. Lower score = scattered context-switching. Report as: "Focus score: 62% (app/services/)"
+**专注分数：** 计算接触单个最常更改的顶级目录（例如，`app/services/`、`app/views/`）的提交百分比。分数越高 = 越深入的专注工作。分数越低 = 分散的上下文切换。报告为："专注分数：62%（app/services/）"
 
-**Ship of the week:** Auto-identify the single highest-LOC PR in the window. Highlight it:
-- PR number and title
-- LOC changed
-- Why it matters (infer from commit messages and files touched)
+**本周最佳发布：** 自动识别窗口中单个最高 LOC 的 PR。突出显示它：
+- PR 编号和标题
+- 更改的 LOC
+- 为什么重要（从提交消息和接触的文件推断）
 
-### Step 9: Team Member Analysis
+### 步骤 9：团队成员分析
 
-For each contributor (including the current user), compute:
+对于每个贡献者（包括当前用户），计算：
 
-1. **Commits and LOC** — total commits, insertions, deletions, net LOC
-2. **Areas of focus** — which directories/files they touched most (top 3)
-3. **Commit type mix** — their personal feat/fix/refactor/test breakdown
-4. **Session patterns** — when they code (their peak hours), session count
-5. **Test discipline** — their personal test LOC ratio
-6. **Biggest ship** — their single highest-impact commit or PR in the window
+1. **提交数和 LOC** — 总提交数、插入数、删除数、净 LOC
+2. **专注领域** — 他们最常接触的目录/文件（前 3 名）
+3. **提交类型组合** — 他们个人的 feat/fix/refactor/test 细分
+4. **会话模式** — 他们什么时候编码（他们的高峰小时），会话计数
+5. **测试纪律** — 他们个人的测试 LOC 比率
+6. **最大发布** — 他们在窗口中单个最高影响的提交或 PR
 
-**For the current user ("You"):** This section gets the deepest treatment. Include all the detail from the solo retro — session analysis, time patterns, focus score. Frame it in first person: "Your peak hours...", "Your biggest ship..."
+**对于当前用户（"你"）：** 此部分获得最深入的处理。包括个人回顾中的所有细节——会话分析、时间模式、专注分数。以第一人称构建框架："你的高峰小时..."、"你最大的发布..."
 
-**For each teammate:** Write 2-3 sentences covering what they worked on and their pattern. Then:
+**对于每个团队成员：** 写 2-3 句话涵盖他们在做什么以及他们的模式。然后：
 
-- **Praise** (1-2 specific things): Anchor in actual commits. Not "great work" — say exactly what was good. Examples: "Shipped the entire auth middleware rewrite in 3 focused sessions with 45% test coverage", "Every PR under 200 LOC — disciplined decomposition."
-- **Opportunity for growth** (1 specific thing): Frame as a leveling-up suggestion, not criticism. Anchor in actual data. Examples: "Test ratio was 12% this week — adding test coverage to the payment module before it gets more complex would pay off", "5 fix commits on the same file suggest the original PR could have used a review pass."
+- **赞扬**（1-2 件具体事）：锚定在实际提交中。不是"做得好"——确切说出好的地方。示例："在 3 个专注的会话中发布了整个身份验证中间件重写，具有 45% 的测试覆盖率"、"每个 PR 都在 200 LOC 以下——纪律严明的分解。"
+- **成长机会**（1 件具体事）：框架为提升建议，而不是批评。锚定在实际数据中。示例："本周测试比率为 12%——在支付模块变得更复杂之前为其添加测试覆盖率会有回报"、"同一文件上的 5 个修复提交暗示原始 PR 本可以使用评审通过。"
 
-**If only one contributor (solo repo):** Skip the team breakdown and proceed as before — the retro is personal.
+**如果只有一个贡献者（个人仓库）：** 跳过团队细分并像以前一样继续——回顾是个人的。
 
-**If there are Co-Authored-By trailers:** Parse `Co-Authored-By:` lines in commit messages. Credit those authors for the commit alongside the primary author. Note AI co-authors (e.g., `noreply@anthropic.com`) but do not include them as team members — instead, track "AI-assisted commits" as a separate metric.
+**如果存在 Co-Authored-By 预告片：** 解析提交消息中的 `Co-Authored-By:` 行。将这些作者与主要作者一起归功于该提交。注意 AI 共同作者（例如，`noreply@anthropic.com`）但不要将它们包括为团队成员——相反，将"AI 辅助提交"作为单独的指标跟踪。
 
-### Step 10: Week-over-Week Trends (if window >= 14d)
+### 步骤 10：周环比趋势（如果窗口 >= 14d）
 
-If the time window is 14 days or more, split into weekly buckets and show trends:
-- Commits per week (total and per-author)
-- LOC per week
-- Test ratio per week
-- Fix ratio per week
-- Session count per week
+如果时间窗口为 14 天或更长，分成每周的桶并显示趋势：
+- 每周提交数（总计和按作者）
+- 每周 LOC
+- 每周测试比率
+- 每周修复比率
+- 每周会话计数
 
-### Step 11: Streak Tracking
+### 步骤 11：连续 streak 跟踪
 
-Count consecutive days with at least 1 commit to origin/main, going back from today. Track both team streak and personal streak:
+从今天倒计数，连续多少天至少有一次提交到 origin/main。跟踪团队 streak 和个人 streak：
 
 ```bash
-# Team streak: all unique commit dates (Pacific time) — no hard cutoff
+# 团队 streak：所有唯一提交日期（太平洋时间）——无硬截止
 TZ=America/Los_Angeles git log origin/main --format="%ad" --date=format:"%Y-%m-%d" | sort -u
 
-# Personal streak: only the current user's commits
-TZ=America/Los_Angeles git log origin/main --author="<user_name>" --format="%ad" --date=format:"%Y-%m-%d" | sort -u
+# 个人 streak：仅当前用户的提交
+TZ=America/Los_Angeles git log origin/main --author="<用户姓名>" --format="%ad" --date=format:"%Y-%m-%d" | sort -u
 ```
 
-Count backward from today — how many consecutive days have at least one commit? This queries the full history so streaks of any length are reported accurately. Display both:
-- "Team shipping streak: 47 consecutive days"
-- "Your shipping streak: 32 consecutive days"
+从今天倒计数——连续多少天至少有一次提交？这查询完整历史，因此任何长度的 streak 都被准确报告。显示两者：
+- "团队发布 streak：连续 47 天"
+- "你的发布 streak：连续 32 天"
 
-### Step 12: Load History & Compare
+### 步骤 12：加载历史 & 比较
 
-Before saving the new snapshot, check for prior retro history:
+在保存新快照之前，检查先前的回顾历史：
 
 ```bash
 ls -t .context/retros/*.json 2>/dev/null
 ```
 
-**If prior retros exist:** Load the most recent one using the Read tool. Calculate deltas for key metrics and include a **Trends vs Last Retro** section:
+**如果存在先前的回顾：** 使用 Read 工具加载最近的一个。计算关键指标的增量，并包含 **与上次回顾的趋势** 部分：
 ```
-                    Last        Now         Delta
-Test ratio:         22%    →    41%         ↑19pp
-Sessions:           10     →    14          ↑4
-LOC/hour:           200    →    350         ↑75%
-Fix ratio:          54%    →    30%         ↓24pp (improving)
-Commits:            32     →    47          ↑47%
-Deep sessions:      3      →    5           ↑2
+                    上次        现在         增量
+测试比率：         22%    →    41%         ↑19pp
+会话数：           10     →    14          ↑4
+LOC/小时：           200    →    350         ↑75%
+修复比率：          54%    →    30%         ↓24pp（正在改善）
+提交数：            32     →    47          ↑47%
+深度会话：      3      →    5           ↑2
 ```
 
-**If no prior retros exist:** Skip the comparison section and append: "First retro recorded — run again next week to see trends."
+**如果不存在先前的回顾：** 跳过比较部分并附加："第一次记录的回顾——下周再次运行以查看趋势。"
 
-### Step 13: Save Retro History
+### 步骤 13：保存回顾历史
 
-After computing all metrics (including streak) and loading any prior history for comparison, save a JSON snapshot:
+在计算完所有指标（包括 streak）并加载任何先前历史进行比较后，保存 JSON 快照：
 
 ```bash
 mkdir -p .context/retros
 ```
 
-Determine the next sequence number for today (substitute the actual date for `$(date +%Y-%m-%d)`):
+确定今天的下一个序列号（用实际日期替换 `$(date +%Y-%m-%d)`）：
 ```bash
-# Count existing retros for today to get next sequence number
+# 计数今天的现有回顾以获取下一个序列号
 today=$(TZ=America/Los_Angeles date +%Y-%m-%d)
 existing=$(ls .context/retros/${today}-*.json 2>/dev/null | wc -l | tr -d ' ')
 next=$((existing + 1))
-# Save as .context/retros/${today}-${next}.json
+# 保存为 .context/retros/${today}-${next}.json
 ```
 
-Use the Write tool to save the JSON file with this schema:
+使用 Write 工具保存具有此 schema 的 JSON 文件：
 ```json
 {
   "date": "2026-03-08",
@@ -313,7 +313,7 @@ Use the Write tool to save the JSON file with this schema:
   },
   "version_range": ["1.16.0.0", "1.16.1.0"],
   "streak_days": 47,
-  "tweetable": "Week of Mar 1: 47 commits (3 contributors), 3.2k LOC, 38% tests, 12 PRs, peak: 10pm",
+  "tweetable": "3 月 1 日这一周：47 次提交（3 位贡献者），3.2k LOC，38% 测试，12 个 PR，高峰：晚上 10 点",
   "greptile": {
     "fixes": 3,
     "fps": 1,
@@ -323,132 +323,132 @@ Use the Write tool to save the JSON file with this schema:
 }
 ```
 
-**Note:** Only include the `greptile` field if `~/.gstack/greptile-history.md` exists and has entries within the time window. If no history data is available, omit the field entirely.
+**注意：** 仅当 `~/.gstack/greptile-history.md` 存在且在时间窗口内有条目时，才包括 `greptile` 字段。如果没有历史数据可用，完全省略该字段。
 
-### Step 14: Write the Narrative
+### 步骤 14：编写叙述
 
-Structure the output as:
-
----
-
-**Tweetable summary** (first line, before everything else):
-```
-Week of Mar 1: 47 commits (3 contributors), 3.2k LOC, 38% tests, 12 PRs, peak: 10pm | Streak: 47d
-```
-
-## Engineering Retro: [date range]
-
-### Summary Table
-(from Step 2)
-
-### Trends vs Last Retro
-(from Step 11, loaded before save — skip if first retro)
-
-### Time & Session Patterns
-(from Steps 3-4)
-
-Narrative interpreting what the team-wide patterns mean:
-- When the most productive hours are and what drives them
-- Whether sessions are getting longer or shorter over time
-- Estimated hours per day of active coding (team aggregate)
-- Notable patterns: do team members code at the same time or in shifts?
-
-### Shipping Velocity
-(from Steps 5-7)
-
-Narrative covering:
-- Commit type mix and what it reveals
-- PR size discipline (are PRs staying small?)
-- Fix-chain detection (sequences of fix commits on the same subsystem)
-- Version bump discipline
-
-### Code Quality Signals
-- Test LOC ratio trend
-- Hotspot analysis (are the same files churning?)
-- Any XL PRs that should have been split
-- Greptile signal ratio and trend (if history exists): "Greptile: X% signal (Y valid catches, Z false positives)"
-
-### Focus & Highlights
-(from Step 8)
-- Focus score with interpretation
-- Ship of the week callout
-
-### Your Week (personal deep-dive)
-(from Step 9, for the current user only)
-
-This is the section the user cares most about. Include:
-- Their personal commit count, LOC, test ratio
-- Their session patterns and peak hours
-- Their focus areas
-- Their biggest ship
-- **What you did well** (2-3 specific things anchored in commits)
-- **Where to level up** (1-2 specific, actionable suggestions)
-
-### Team Breakdown
-(from Step 9, for each teammate — skip if solo repo)
-
-For each teammate (sorted by commits descending), write a section:
-
-#### [Name]
-- **What they shipped**: 2-3 sentences on their contributions, areas of focus, and commit patterns
-- **Praise**: 1-2 specific things they did well, anchored in actual commits. Be genuine — what would you actually say in a 1:1? Examples:
-  - "Cleaned up the entire auth module in 3 small, reviewable PRs — textbook decomposition"
-  - "Added integration tests for every new endpoint, not just happy paths"
-  - "Fixed the N+1 query that was causing 2s load times on the dashboard"
-- **Opportunity for growth**: 1 specific, constructive suggestion. Frame as investment, not criticism. Examples:
-  - "Test coverage on the payment module is at 8% — worth investing in before the next feature lands on top of it"
-  - "3 of the 5 PRs were 800+ LOC — breaking these up would catch issues earlier and make review easier"
-  - "All commits land between 1-4am — sustainable pace matters for code quality long-term"
-
-**AI collaboration note:** If many commits have `Co-Authored-By` AI trailers (e.g., Claude, Copilot), note the AI-assisted commit percentage as a team metric. Frame it neutrally — "N% of commits were AI-assisted" — without judgment.
-
-### Top 3 Team Wins
-Identify the 3 highest-impact things shipped in the window across the whole team. For each:
-- What it was
-- Who shipped it
-- Why it matters (product/architecture impact)
-
-### 3 Things to Improve
-Specific, actionable, anchored in actual commits. Mix personal and team-level suggestions. Phrase as "to get even better, the team could..."
-
-### 3 Habits for Next Week
-Small, practical, realistic. Each must be something that takes <5 minutes to adopt. At least one should be team-oriented (e.g., "review each other's PRs same-day").
-
-### Week-over-Week Trends
-(if applicable, from Step 10)
+将输出结构化为：
 
 ---
 
-## Compare Mode
+**可推文摘要**（第一行，在其他所有内容之前）：
+```
+3 月 1 日这一周：47 次提交（3 位贡献者），3.2k LOC，38% 测试，12 个 PR，高峰：晚上 10 点 | Streak：47 天
+```
 
-When the user runs `/retro compare` (or `/retro compare 14d`):
+## 工程回顾：[日期范围]
 
-1. Compute metrics for the current window (default 7d) using `--since="7 days ago"`
-2. Compute metrics for the immediately prior same-length window using both `--since` and `--until` to avoid overlap (e.g., `--since="14 days ago" --until="7 days ago"` for a 7d window)
-3. Show a side-by-side comparison table with deltas and arrows
-4. Write a brief narrative highlighting the biggest improvements and regressions
-5. Save only the current-window snapshot to `.context/retros/` (same as a normal retro run); do **not** persist the prior-window metrics.
+### 摘要表
+（来自步骤 2）
 
-## Tone
+### 与上次回顾的趋势
+（来自步骤 11，在保存前加载——如果是第一次回顾则跳过）
 
-- Encouraging but candid, no coddling
-- Specific and concrete — always anchor in actual commits/code
-- Skip generic praise ("great job!") — say exactly what was good and why
-- Frame improvements as leveling up, not criticism
-- **Praise should feel like something you'd actually say in a 1:1** — specific, earned, genuine
-- **Growth suggestions should feel like investment advice** — "this is worth your time because..." not "you failed at..."
-- Never compare teammates against each other negatively. Each person's section stands on its own.
-- Keep total output around 3000-4500 words (slightly longer to accommodate team sections)
-- Use markdown tables and code blocks for data, prose for narrative
-- Output directly to the conversation — do NOT write to filesystem (except the `.context/retros/` JSON snapshot)
+### 时间与会话模式
+（来自步骤 3-4）
 
-## Important Rules
+解释团队范围模式含义的叙述：
+- 什么时候是最有成效的小时以及是什么驱动了它们
+- 会话随着时间的推移是变长还是变短
+- 每天的活动编码估计小时数（团队总计）
+- 值得注意的模式：团队成员是同时编码还是轮班？
 
-- ALL narrative output goes directly to the user in the conversation. The ONLY file written is the `.context/retros/` JSON snapshot.
-- Use `origin/main` for all git queries (not local main which may be stale)
-- Convert all timestamps to Pacific time for display (use `TZ=America/Los_Angeles`)
-- If the window has zero commits, say so and suggest a different window
-- Round LOC/hour to nearest 50
-- Treat merge commits as PR boundaries
-- Do not read CLAUDE.md or other docs — this skill is self-contained
-- On first run (no prior retros), skip comparison sections gracefully
+### 发布速度
+（来自步骤 5-7）
+
+涵盖以下内容的叙述：
+- 提交类型组合以及它揭示了什么
+- PR 大小纪律（PR 保持小吗？）
+- 修复链检测（同一子系统上的修复提交序列）
+- 版本 bump 纪律
+
+### 代码质量信号
+- 测试 LOC 比率趋势
+- 热点分析（相同的文件在 churn 吗？）
+- 任何应该被拆分的超大 PR
+- Greptile 信号比率和趋势（如果历史存在）："Greptile：X% 信号（Y 个有效捕获，Z 个误报）"
+
+### 专注与亮点
+（来自步骤 8）
+- 带解释的专注分数
+- 本周最佳发布标注
+
+### 你的一周（个人深入分析）
+（来自步骤 9，仅适用于当前用户）
+
+这是用户最关心的部分。包括：
+- 他们个人的提交计数、LOC、测试比率
+- 他们的会话模式和高峰小时
+- 他们的专注领域
+- 他们最大的发布
+- **你做得好的地方**（锚定在提交中的 2-3 件具体事）
+- **在哪里提升**（1-2 个具体、可操作的建议）
+
+### 团队细分
+（来自步骤 9，针对每个团队成员——如果是个人仓库则跳过）
+
+对于每个团队成员（按提交数降序排序），编写一个部分：
+
+#### [姓名]
+- **他们发布了什么**：关于他们的贡献、专注领域和提交模式的 2-3 句话
+- **赞扬**：他们做得好的 1-2 件具体事，锚定在实际提交中。要真诚——你在 1:1 中实际会说什么？示例：
+  - "在 3 个小的、可评审的 PR 中清理了整个身份验证模块——教科书式的分解"
+  - "为每个新端点添加了集成测试，而不仅仅是快乐路径"
+  - "修复了导致仪表板上 2 秒加载时间的 N+1 查询"
+- **成长机会**：1 个具体、建设性的建议。框架为投资，而不是批评。示例：
+  - "支付模块的测试覆盖率为 8%——在下一个功能落在它上面之前值得投资"
+  - "5 个 PR 中有 3 个是 800+ LOC——拆分这些会更早发现问题并使评审更容易"
+  - "所有提交都在凌晨 1-4 点之间——长期而言，可持续的节奏对代码质量很重要"
+
+**AI 协作说明：** 如果许多提交有 `Co-Authored-By` AI 预告片（例如，Claude、Copilot），将 AI 辅助提交百分比作为团队指标记录。中立地框架它——"N% 的提交是 AI 辅助的"——不加评判。
+
+### 前 3 个团队胜利
+识别窗口中整个团队发布的 3 个最高影响的事情。对于每个：
+- 它是什么
+- 谁发布的
+- 为什么重要（产品/架构影响）
+
+### 要改进的 3 件事
+具体、可操作、锚定在实际提交中。混合个人和团队级别的建议。短语为"为了变得更好，团队可以..."
+
+### 下周的 3 个习惯
+小、实用、现实。每个必须是花费 <5 分钟采用的事情。至少一个应该是团队导向的（例如，"当天评审彼此的 PR"）。
+
+### 周环比趋势
+（如果适用，来自步骤 10）
+
+---
+
+## 比较模式
+
+当用户运行 `/retro compare`（或 `/retro compare 14d`）时：
+
+1. 使用 `--since="7 days ago"` 计算当前窗口（默认 7d）的指标
+2. 同时使用 `--since` 和 `--until` 计算紧接的先前相同长度窗口的指标以避免重叠（例如，对于 7d 窗口，`--since="14 days ago" --until="7 days ago"`）
+3. 显示带有增量和箭头的并排比较表
+4. 编写一个简短的叙述，突出显示最大的改进和回归
+5. 仅将当前窗口快照保存到 `.context/retros/`（与普通回顾运行相同）；**不要**持久化先前窗口的指标。
+
+## 语气
+
+- 鼓励但坦诚，不溺爱
+- 具体和实在——永远锚定在实际提交/代码中
+- 跳过通用赞扬（"做得好！"）——确切说出好的地方以及为什么
+- 将改进框架为提升，而不是批评
+- **赞扬应该感觉像你在 1:1 中实际会说的话**——具体、赢得、真诚
+- **成长建议应该感觉像投资建议**——"这值得你的时间，因为..."而不是"你在...失败了"
+- 永远不要消极地比较团队成员。每个人的部分独立存在。
+- 总输出保持在 3000-4500 字左右（稍长以容纳团队部分）
+- 对数据使用 markdown 表和代码块，对叙述使用散文
+- 直接输出到对话——**不要**写入文件系统（除了 `.context/retros/` JSON 快照）
+
+## 重要规则
+
+- 所有叙述输出直接在对话中发给用户。唯一写入的文件是 `.context/retros/` JSON 快照。
+- 对所有 git 查询使用 `origin/main`（不是可能陈旧的本地 main）
+- 将所有时间戳转换为太平洋时间以显示（使用 `TZ=America/Los_Angeles`）
+- 如果窗口有零个提交，说明并建议一个不同的窗口
+- 将 LOC/小时四舍五入到最接近的 50
+- 将合并提交视为 PR 边界
+- 不要阅读 CLAUDE.md 或其他文档——此 skill 是自包含的
+- 在第一次运行时（没有先前的回顾），优雅地跳过比较部分

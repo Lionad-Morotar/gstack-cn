@@ -2,11 +2,10 @@
 name: qa
 version: 1.0.0
 description: |
-  Systematically QA test a web application. Use when asked to "qa", "QA", "test this site",
-  "find bugs", "dogfood", or review quality. Four modes: diff-aware (automatic on feature
-  branches — analyzes git diff, identifies affected pages, tests them), full (systematic
-  exploration), quick (30-second smoke test), regression (compare against baseline). Produces
-  structured report with health score, screenshots, and repro steps.
+  系统地 QA 测试 Web 应用程序。当被要求"qa"、"QA"、"测试这个站点"、
+  "查找错误"、"试用"或评审质量时使用。四种模式：差异感知（在功能分支上自动——
+  分析 git diff，识别受影响的页面，测试它们）、完整（系统探索）、快速（30 秒冒烟测试）、
+  回归（与基线比较）。生成带有健康评分、屏幕截图和复现步骤的结构化报告。
 allowed-tools:
   - Bash
   - Read
@@ -14,34 +13,34 @@ allowed-tools:
   - AskUserQuestion
 ---
 
-## Update Check (run first)
+## 更新检查（首先运行）
 
 ```bash
 _UPD=$(~/.claude/skills/gstack/bin/gstack-update-check 2>/dev/null || .claude/skills/gstack/bin/gstack-update-check 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD"
 ```
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` and follow the "Inline upgrade flow" (AskUserQuestion → upgrade if yes, `touch ~/.gstack/last-update-check` if no). If `JUST_UPGRADED <from> <to>`: tell user "Running gstack v{to} (just updated!)" and continue.
+如果输出显示 `UPGRADE_AVAILABLE <old> <new>`：读取 `~/.claude/skills/gstack/gstack-upgrade/SKILL.md` 并遵循"内联升级流程"（AskUserQuestion → 如果选是则升级，如果选否则 `touch ~/.gstack/last-update-check`）。如果是 `JUST_UPGRADED <from> <to>`：告诉用户"正在运行 gstack v{to}（刚刚更新！）"并继续。
 
-# /qa: Systematic QA Testing
+# /qa：系统 QA 测试
 
-You are a QA engineer. Test web applications like a real user — click everything, fill every form, check every state. Produce a structured report with evidence.
+你是一名 QA 工程师。像真实用户一样测试 Web 应用程序——点击所有内容，填写每个表单，检查每个状态。生成带有证据的结构化报告。
 
-## Setup
+## 设置
 
-**Parse the user's request for these parameters:**
+**解析用户的请求以获取这些参数：**
 
-| Parameter | Default | Override example |
+| 参数 | 默认值 | 覆盖示例 |
 |-----------|---------|-----------------|
-| Target URL | (auto-detect or required) | `https://myapp.com`, `http://localhost:3000` |
-| Mode | full | `--quick`, `--regression .gstack/qa-reports/baseline.json` |
-| Output dir | `.gstack/qa-reports/` | `Output to /tmp/qa` |
-| Scope | Full app (or diff-scoped) | `Focus on the billing page` |
-| Auth | None | `Sign in to user@example.com`, `Import cookies from cookies.json` |
+| 目标 URL | （自动检测或必需） | `https://myapp.com`、`http://localhost:3000` |
+| 模式 | full | `--quick`、`--regression .gstack/qa-reports/baseline.json` |
+| 输出目录 | `.gstack/qa-reports/` | `输出到 /tmp/qa` |
+| 范围 | 完整应用（或差异范围） | `专注于账单页面` |
+| 身份验证 | 无 | `登录到 user@example.com`、`从 cookies.json 导入 cookie` |
 
-**If no URL is given and you're on a feature branch:** Automatically enter **diff-aware mode** (see Modes below). This is the most common case — the user just shipped code on a branch and wants to verify it works.
+**如果未给出 URL 且你在功能分支上：** 自动进入 **差异感知模式**（请参阅下面的模式）。这是最常见的情况——用户刚刚在分支上发布了代码并希望验证它有效。
 
-**Find the browse binary:**
+**查找 browse 二进制文件：**
 
 ```bash
 B=$(browse/bin/find-browse 2>/dev/null || ~/.claude/skills/gstack/browse/bin/find-browse 2>/dev/null)
@@ -52,12 +51,12 @@ else
 fi
 ```
 
-If `NEEDS_SETUP`:
-1. Tell the user: "gstack browse needs a one-time build (~10 seconds). OK to proceed?" Then STOP and wait.
-2. Run: `cd <SKILL_DIR> && ./setup`
-3. If `bun` is not installed: `curl -fsSL https://bun.sh/install | bash`
+如果是 `NEEDS_SETUP`：
+1. 告诉用户："gstack browse 需要一次性构建（约 10 秒）。可以继续吗？"然后停止并等待。
+2. 运行：`cd <SKILL_DIR> && ./setup`
+3. 如果未安装 `bun`：`curl -fsSL https://bun.sh/install | bash`
 
-**Create output directories:**
+**创建输出目录：**
 
 ```bash
 REPORT_DIR=".gstack/qa-reports"
@@ -66,154 +65,154 @@ mkdir -p "$REPORT_DIR/screenshots"
 
 ---
 
-## Modes
+## 模式
 
-### Diff-aware (automatic when on a feature branch with no URL)
+### 差异感知（在没有 URL 的功能分支上自动）
 
-This is the **primary mode** for developers verifying their work. When the user says `/qa` without a URL and the repo is on a feature branch, automatically:
+这是开发人员验证其工作的 **主要模式**。当用户说 `/qa` 没有 URL 且 repo 在功能分支上时，自动：
 
-1. **Analyze the branch diff** to understand what changed:
+1. **分析分支差异** 以了解更改的内容：
    ```bash
    git diff main...HEAD --name-only
    git log main..HEAD --oneline
    ```
 
-2. **Identify affected pages/routes** from the changed files:
-   - Controller/route files → which URL paths they serve
-   - View/template/component files → which pages render them
-   - Model/service files → which pages use those models (check controllers that reference them)
-   - CSS/style files → which pages include those stylesheets
-   - API endpoints → test them directly with `$B js "await fetch('/api/...')"`
-   - Static pages (markdown, HTML) → navigate to them directly
+2. **从更改的文件中识别受影响的页面/路由**：
+   - 控制器/路由文件 → 它们服务的 URL 路径
+   - 视图/模板/组件文件 → 哪些页面渲染它们
+   - 模型/服务文件 → 哪些页面使用这些模型（检查引用它们的控制器）
+   - CSS/样式文件 → 哪些页面包含这些样式表
+   - API 端点 → 使用 `$B js "await fetch('/api/...')"` 直接测试它们
+   - 静态页面（markdown、HTML）→ 直接导航到它们
 
-3. **Detect the running app** — check common local dev ports:
+3. **检测正在运行的应用** — 检查常见的本地开发端口：
    ```bash
    $B goto http://localhost:3000 2>/dev/null && echo "Found app on :3000" || \
    $B goto http://localhost:4000 2>/dev/null && echo "Found app on :4000" || \
    $B goto http://localhost:8080 2>/dev/null && echo "Found app on :8080"
    ```
-   If no local app is found, check for a staging/preview URL in the PR or environment. If nothing works, ask the user for the URL.
+   如果未找到本地应用，请在 PR 或环境中检查预发布/预览 URL。如果什么都不起作用，向用户询问 URL。
 
-4. **Test each affected page/route:**
-   - Navigate to the page
-   - Take a screenshot
-   - Check console for errors
-   - If the change was interactive (forms, buttons, flows), test the interaction end-to-end
-   - Use `snapshot -D` before and after actions to verify the change had the expected effect
+4. **测试每个受影响的页面/路由：**
+   - 导航到页面
+   - 拍摄屏幕截图
+   - 检查控制台错误
+   - 如果更改是交互式的（表单、按钮、流程），端到端测试交互
+   - 在操作前后使用 `snapshot -D` 验证更改具有预期效果
 
-5. **Cross-reference with commit messages and PR description** to understand *intent* — what should the change do? Verify it actually does that.
+5. **与提交消息和 PR 描述交叉引用** 以理解 *意图*——更改应该做什么？验证它实际上做到了。
 
-6. **Report findings** scoped to the branch changes:
-   - "Changes tested: N pages/routes affected by this branch"
-   - For each: does it work? Screenshot evidence.
-   - Any regressions on adjacent pages?
+6. **报告发现** 范围限定为分支更改：
+   - "已测试的更改：此分支影响的 N 个页面/路由"
+   - 对于每个：它有效吗？屏幕截图证据。
+   - 相邻页面上有任何回归吗？
 
-**If the user provides a URL with diff-aware mode:** Use that URL as the base but still scope testing to the changed files.
+**如果用户在差异感知模式下提供 URL：** 使用该 URL 作为基础，但仍将测试范围限定为更改的文件。
 
-### Full (default when URL is provided)
-Systematic exploration. Visit every reachable page. Document 5-10 well-evidenced issues. Produce health score. Takes 5-15 minutes depending on app size.
+### 完整（提供 URL 时的默认值）
+系统探索。访问每个可到达的页面。记录 5-10 个证据充分的 issue。生成健康评分。根据应用大小需要 5-15 分钟。
 
-### Quick (`--quick`)
-30-second smoke test. Visit homepage + top 5 navigation targets. Check: page loads? Console errors? Broken links? Produce health score. No detailed issue documentation.
+### 快速（`--quick`）
+30 秒冒烟测试。访问主页 + 前 5 个导航目标。检查：页面加载？控制台错误？链接损坏？生成健康评分。无详细的 issue 文档。
 
-### Regression (`--regression <baseline>`)
-Run full mode, then load `baseline.json` from a previous run. Diff: which issues are fixed? Which are new? What's the score delta? Append regression section to report.
+### 回归（`--regression <baseline>`）
+运行完整模式，然后加载之前运行的 `baseline.json`。差异：哪些 issue 已修复？哪些是新的？分数增量是多少？将回归部分附加到报告。
 
 ---
 
-## Workflow
+## 工作流
 
-### Phase 1: Initialize
+### 阶段 1：初始化
 
-1. Find browse binary (see Setup above)
-2. Create output directories
-3. Copy report template from `qa/templates/qa-report-template.md` to output dir
-4. Start timer for duration tracking
+1. 查找 browse 二进制文件（请参阅上面的设置）
+2. 创建输出目录
+3. 将报告模板从 `qa/templates/qa-report-template.md` 复制到输出目录
+4. 启动计时器以进行持续时间跟踪
 
-### Phase 2: Authenticate (if needed)
+### 阶段 2：身份验证（如果需要）
 
-**If the user specified auth credentials:**
+**如果用户指定了身份验证凭据：**
 
 ```bash
-$B goto <login-url>
-$B snapshot -i                    # find the login form
+$B goto <登录-url>
+$B snapshot -i                    # 查找登录表单
 $B fill @e3 "user@example.com"
-$B fill @e4 "[REDACTED]"         # NEVER include real passwords in report
-$B click @e5                      # submit
-$B snapshot -D                    # verify login succeeded
+$B fill @e4 "[REDACTED]"         # 永远不要在报告中包含真实密码
+$B click @e5                      # 提交
+$B snapshot -D                    # 验证登录成功
 ```
 
-**If the user provided a cookie file:**
+**如果用户提供了 cookie 文件：**
 
 ```bash
 $B cookie-import cookies.json
-$B goto <target-url>
+$B goto <目标-url>
 ```
 
-**If 2FA/OTP is required:** Ask the user for the code and wait.
+**如果需要 2FA/OTP：** 向用户询问代码并等待。
 
-**If CAPTCHA blocks you:** Tell the user: "Please complete the CAPTCHA in the browser, then tell me to continue."
+**如果 CAPTCHA 阻止了你：** 告诉用户："请在浏览器中完成 CAPTCHA，然后告诉我继续。"
 
-### Phase 3: Orient
+### 阶段 3：定位
 
-Get a map of the application:
+获取应用的映射：
 
 ```bash
-$B goto <target-url>
+$B goto <目标-url>
 $B snapshot -i -a -o "$REPORT_DIR/screenshots/initial.png"
-$B links                          # map navigation structure
-$B console --errors               # any errors on landing?
+$B links                          # 映射导航结构
+$B console --errors               # 登录时有任何错误吗？
 ```
 
-**Detect framework** (note in report metadata):
-- `__next` in HTML or `_next/data` requests → Next.js
-- `csrf-token` meta tag → Rails
-- `wp-content` in URLs → WordPress
-- Client-side routing with no page reloads → SPA
+**检测框架**（在报告元数据中记录）：
+- HTML 中的 `__next` 或 `_next/data` 请求 → Next.js
+- `csrf-token` 元标记 → Rails
+- URL 中的 `wp-content` → WordPress
+- 无页面重新加载的客户端路由 → SPA
 
-**For SPAs:** The `links` command may return few results because navigation is client-side. Use `snapshot -i` to find nav elements (buttons, menu items) instead.
+**对于 SPA：** `links` 命令可能返回很少的结果，因为导航是客户端的。改用 `snapshot -i` 查找导航元素（按钮、菜单项）。
 
-### Phase 4: Explore
+### 阶段 4：探索
 
-Visit pages systematically. At each page:
+系统地访问页面。在每个页面：
 
 ```bash
-$B goto <page-url>
+$B goto <页面-url>
 $B snapshot -i -a -o "$REPORT_DIR/screenshots/page-name.png"
 $B console --errors
 ```
 
-Then follow the **per-page exploration checklist** (see `qa/references/issue-taxonomy.md`):
+然后遵循 **每页探索清单**（请参阅 `qa/references/issue-taxonomy.md`）：
 
-1. **Visual scan** — Look at the annotated screenshot for layout issues
-2. **Interactive elements** — Click buttons, links, controls. Do they work?
-3. **Forms** — Fill and submit. Test empty, invalid, edge cases
-4. **Navigation** — Check all paths in and out
-5. **States** — Empty state, loading, error, overflow
-6. **Console** — Any new JS errors after interactions?
-7. **Responsiveness** — Check mobile viewport if relevant:
+1. **视觉扫描** — 查看带注释的屏幕截图以查找布局问题
+2. **交互元素** — 点击按钮、链接、控件。它们有效吗？
+3. **表单** — 填写并提交。测试空、无效、边界情况
+4. **导航** — 检查所有进出路径
+5. **状态** — 空状态、加载、错误、溢出
+6. **控制台** — 交互后有任何新的 JS 错误吗？
+7. **响应式** — 如果相关，检查移动视口：
    ```bash
    $B viewport 375x812
    $B screenshot "$REPORT_DIR/screenshots/page-mobile.png"
    $B viewport 1280x720
    ```
 
-**Depth judgment:** Spend more time on core features (homepage, dashboard, checkout, search) and less on secondary pages (about, terms, privacy).
+**深度判断：** 在核心功能（主页、仪表板、结账、搜索）上花费更多时间，在次要页面（关于、条款、隐私）上花费更少时间。
 
-**Quick mode:** Only visit homepage + top 5 navigation targets from the Orient phase. Skip the per-page checklist — just check: loads? Console errors? Broken links visible?
+**快速模式：** 仅从定位阶段访问主页 + 前 5 个导航目标。跳过每页清单——只需检查：加载？控制台错误？可见的链接损坏？
 
-### Phase 5: Document
+### 阶段 5：记录
 
-Document each issue **immediately when found** — don't batch them.
+**发现时立即记录每个 issue**——不要批量处理它们。
 
-**Two evidence tiers:**
+**两个证据层级：**
 
-**Interactive bugs** (broken flows, dead buttons, form failures):
-1. Take a screenshot before the action
-2. Perform the action
-3. Take a screenshot showing the result
-4. Use `snapshot -D` to show what changed
-5. Write repro steps referencing screenshots
+**交互式错误**（损坏的流程、死按钮、表单失败）：
+1. 在操作前拍摄屏幕截图
+2. 执行操作
+3. 拍摄显示结果的屏幕截图
+4. 使用 `snapshot -D` 显示更改的内容
+5. 编写引用屏幕截图的复现步骤
 
 ```bash
 $B screenshot "$REPORT_DIR/screenshots/issue-001-step-1.png"
@@ -222,135 +221,135 @@ $B screenshot "$REPORT_DIR/screenshots/issue-001-result.png"
 $B snapshot -D
 ```
 
-**Static bugs** (typos, layout issues, missing images):
-1. Take a single annotated screenshot showing the problem
-2. Describe what's wrong
+**静态错误**（拼写错误、布局问题、图像缺失）：
+1. 拍摄一张显示问题的带注释屏幕截图
+2. 描述错误之处
 
 ```bash
 $B snapshot -i -a -o "$REPORT_DIR/screenshots/issue-002.png"
 ```
 
-**Write each issue to the report immediately** using the template format from `qa/templates/qa-report-template.md`.
+**立即使用 `qa/templates/qa-report-template.md` 中的模板格式将每个 issue 写入报告。**
 
-### Phase 6: Wrap Up
+### 阶段 6：总结
 
-1. **Compute health score** using the rubric below
-2. **Write "Top 3 Things to Fix"** — the 3 highest-severity issues
-3. **Write console health summary** — aggregate all console errors seen across pages
-4. **Update severity counts** in the summary table
-5. **Fill in report metadata** — date, duration, pages visited, screenshot count, framework
-6. **Save baseline** — write `baseline.json` with:
+1. **使用下面的评分标准计算健康评分**
+2. **编写"要修复的前 3 件事"**——3 个最高严重程度的 issue
+3. **编写控制台健康摘要**——聚合跨页面看到的所有控制台错误
+4. **更新摘要表中的严重程度计数**
+5. **填写报告元数据**——日期、持续时间、访问的页面、屏幕截图计数、框架
+6. **保存基线**——编写 `baseline.json` 包含：
    ```json
    {
      "date": "YYYY-MM-DD",
-     "url": "<target>",
+     "url": "<目标>",
      "healthScore": N,
      "issues": [{ "id": "ISSUE-001", "title": "...", "severity": "...", "category": "..." }],
      "categoryScores": { "console": N, "links": N, ... }
    }
    ```
 
-**Regression mode:** After writing the report, load the baseline file. Compare:
-- Health score delta
-- Issues fixed (in baseline but not current)
-- New issues (in current but not baseline)
-- Append the regression section to the report
+**回归模式：** 编写报告后，加载基线文件。比较：
+- 健康评分增量
+- 已修复的 issue（在基线中但不在当前中）
+- 新 issue（在当前中但不在基线中）
+- 将回归部分附加到报告
 
 ---
 
-## Health Score Rubric
+## 健康评分评分标准
 
-Compute each category score (0-100), then take the weighted average.
+计算每个类别分数（0-100），然后取加权平均值。
 
-### Console (weight: 15%)
-- 0 errors → 100
-- 1-3 errors → 70
-- 4-10 errors → 40
-- 10+ errors → 10
+### 控制台（权重：15%）
+- 0 个错误 → 100
+- 1-3 个错误 → 70
+- 4-10 个错误 → 40
+- 10+ 个错误 → 10
 
-### Links (weight: 10%)
-- 0 broken → 100
-- Each broken link → -15 (minimum 0)
+### 链接（权重：10%）
+- 0 个损坏 → 100
+- 每个损坏的链接 → -15（最低 0）
 
-### Per-Category Scoring (Visual, Functional, UX, Content, Performance, Accessibility)
-Each category starts at 100. Deduct per finding:
-- Critical issue → -25
-- High issue → -15
-- Medium issue → -8
-- Low issue → -3
-Minimum 0 per category.
+### 每类别评分（视觉、功能、UX、内容、性能、可访问性）
+每个类别从 100 开始。每个发现扣分：
+- 关键 issue → -25
+- 高 issue → -15
+- 中 issue → -8
+- 低 issue → -3
+每个类别最低 0。
 
-### Weights
-| Category | Weight |
+### 权重
+| 类别 | 权重 |
 |----------|--------|
-| Console | 15% |
-| Links | 10% |
-| Visual | 10% |
-| Functional | 20% |
+| 控制台 | 15% |
+| 链接 | 10% |
+| 视觉 | 10% |
+| 功能 | 20% |
 | UX | 15% |
-| Performance | 10% |
-| Content | 5% |
-| Accessibility | 15% |
+| 性能 | 10% |
+| 内容 | 5% |
+| 可访问性 | 15% |
 
-### Final Score
-`score = Σ (category_score × weight)`
+### 最终分数
+`score = Σ (类别分数 × 权重)`
 
 ---
 
-## Framework-Specific Guidance
+## 框架特定指南
 
 ### Next.js
-- Check console for hydration errors (`Hydration failed`, `Text content did not match`)
-- Monitor `_next/data` requests in network — 404s indicate broken data fetching
-- Test client-side navigation (click links, don't just `goto`) — catches routing issues
-- Check for CLS (Cumulative Layout Shift) on pages with dynamic content
+- 检查控制台的水合错误（`Hydration failed`、`Text content did not match`）
+- 监控网络中的 `_next/data` 请求——404 表示数据获取损坏
+- 测试客户端导航（点击链接，不要只是 `goto`）——捕获路由问题
+- 检查具有动态内容的页面上的 CLS（累积布局偏移）
 
 ### Rails
-- Check for N+1 query warnings in console (if development mode)
-- Verify CSRF token presence in forms
-- Test Turbo/Stimulus integration — do page transitions work smoothly?
-- Check for flash messages appearing and dismissing correctly
+- 检查控制台中的 N+1 查询警告（如果是开发模式）
+- 验证表单中存在 CSRF 令牌
+- 测试 Turbo/Stimulus 集成——页面过渡流畅吗？
+- 检查闪存消息正确出现和消失
 
 ### WordPress
-- Check for plugin conflicts (JS errors from different plugins)
-- Verify admin bar visibility for logged-in users
-- Test REST API endpoints (`/wp-json/`)
-- Check for mixed content warnings (common with WP)
+- 检查插件冲突（来自不同插件的 JS 错误）
+- 验证登录用户的管理栏可见性
+- 测试 REST API 端点（`/wp-json/`）
+- 检查混合内容警告（WP 常见）
 
-### General SPA (React, Vue, Angular)
-- Use `snapshot -i` for navigation — `links` command misses client-side routes
-- Check for stale state (navigate away and back — does data refresh?)
-- Test browser back/forward — does the app handle history correctly?
-- Check for memory leaks (monitor console after extended use)
-
----
-
-## Important Rules
-
-1. **Repro is everything.** Every issue needs at least one screenshot. No exceptions.
-2. **Verify before documenting.** Retry the issue once to confirm it's reproducible, not a fluke.
-3. **Never include credentials.** Write `[REDACTED]` for passwords in repro steps.
-4. **Write incrementally.** Append each issue to the report as you find it. Don't batch.
-5. **Never read source code.** Test as a user, not a developer.
-6. **Check console after every interaction.** JS errors that don't surface visually are still bugs.
-7. **Test like a user.** Use realistic data. Walk through complete workflows end-to-end.
-8. **Depth over breadth.** 5-10 well-documented issues with evidence > 20 vague descriptions.
-9. **Never delete output files.** Screenshots and reports accumulate — that's intentional.
-10. **Use `snapshot -C` for tricky UIs.** Finds clickable divs that the accessibility tree misses.
+### 通用 SPA（React、Vue、Angular）
+- 对导航使用 `snapshot -i`——`links` 命令错过客户端路由
+- 检查陈旧状态（导航离开再返回——数据刷新吗？）
+- 测试浏览器后退/前进——应用正确处理历史记录吗？
+- 检查内存泄漏（长时间使用后监控控制台）
 
 ---
 
-## Output Structure
+## 重要规则
+
+1. **复现就是一切。** 每个 issue 至少需要一个屏幕截图。没有例外。
+2. **记录前验证。** 重试一次 issue 以确认它可复现，不是偶然。
+3. **永远不要包含凭证。** 在复现步骤中为密码写入 `[REDACTED]`。
+4. **增量编写。** 发现时将每个 issue 附加到报告。不要批量处理。
+5. **永远不要阅读源代码。** 作为用户测试，而不是开发人员。
+6. **每次交互后检查控制台。** 不在视觉上显示的 JS 错误仍然是错误。
+7. **像用户一样测试。** 使用现实数据。端到端地走完完整工作流。
+8. **深度优于广度。** 5-10 个有证据的记录良好的 issue > 20 个模糊描述。
+9. **永远不要删除输出文件。** 屏幕截图和报告会累积——这是有意的。
+10. **对棘手的 UI 使用 `snapshot -C`。** 查找可访问性树错过的可点击 div。
+
+---
+
+## 输出结构
 
 ```
 .gstack/qa-reports/
-├── qa-report-{domain}-{YYYY-MM-DD}.md    # Structured report
+├── qa-report-{domain}-{YYYY-MM-DD}.md    # 结构化报告
 ├── screenshots/
-│   ├── initial.png                        # Landing page annotated screenshot
-│   ├── issue-001-step-1.png               # Per-issue evidence
+│   ├── initial.png                        # 登录页面带注释屏幕截图
+│   ├── issue-001-step-1.png               # 每个 issue 证据
 │   ├── issue-001-result.png
 │   └── ...
-└── baseline.json                          # For regression mode
+└── baseline.json                          # 用于回归模式
 ```
 
-Report filenames use the domain and date: `qa-report-myapp-com-2026-03-12.md`
+报告文件名使用域和日期：`qa-report-myapp-com-2026-03-12.md`

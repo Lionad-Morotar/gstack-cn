@@ -1,5 +1,5 @@
 /**
- * Meta commands — tabs, server control, screenshots, chain, diff, snapshot
+ * 元命令 — 标签页、服务器控制、截图、命令链、差异比较、快照
  */
 
 import type { BrowserManager } from './browser-manager';
@@ -9,7 +9,7 @@ import * as Diff from 'diff';
 import * as fs from 'fs';
 import * as path from 'path';
 
-// Security: Path validation to prevent path traversal attacks
+// 安全性：路径验证以防止路径遍历攻击
 const SAFE_DIRECTORIES = ['/tmp', process.cwd()];
 
 function validateOutputPath(filePath: string): void {
@@ -20,7 +20,7 @@ function validateOutputPath(filePath: string): void {
   }
 }
 
-// Command sets for chain routing (mirrors server.ts — kept local to avoid circular import)
+// 命令链路由的命令集（与 server.ts 镜像 — 保持本地以避免循环导入）
 const CHAIN_READ = new Set([
   'text', 'html', 'links', 'forms', 'accessibility',
   'js', 'eval', 'css', 'attrs',
@@ -49,7 +49,7 @@ export async function handleMetaCommand(
   shutdown: () => Promise<void> | void
 ): Promise<string> {
   switch (command) {
-    // ─── Tabs ──────────────────────────────────────────
+    // ─── 标签页 ───────────────────────────────────────
     case 'tabs': {
       const tabs = await bm.getTabListWithTitles();
       return tabs.map(t =>
@@ -76,7 +76,7 @@ export async function handleMetaCommand(
       return `Closed tab${id ? ` ${id}` : ''}`;
     }
 
-    // ─── Server Control ────────────────────────────────
+    // ─── 服务器控制 ────────────────────────────────
     case 'status': {
       const page = bm.getPage();
       const tabs = bm.getTabCount();
@@ -98,13 +98,13 @@ export async function handleMetaCommand(
     }
 
     case 'restart': {
-      // Signal that we want a restart — the CLI will detect exit and restart
+      // 发出重启信号 — CLI 将检测到退出并重启
       console.log('[browse] Restart requested. Exiting for CLI to restart.');
       await shutdown();
       return 'Restarting...';
     }
 
-    // ─── Visual ────────────────────────────────────────
+    // ─── 视觉 ────────────────────────────────────────
     case 'screenshot': {
       const page = bm.getPage();
       const screenshotPath = args[0] || '/tmp/browse-screenshot.png';
@@ -140,7 +140,7 @@ export async function handleMetaCommand(
         results.push(`${vp.name} (${vp.width}x${vp.height}): ${path}`);
       }
 
-      // Restore original viewport
+      // 恢复原始视口
       if (originalViewport) {
         await page.setViewportSize(originalViewport);
       }
@@ -148,9 +148,9 @@ export async function handleMetaCommand(
       return results.join('\n');
     }
 
-    // ─── Chain ─────────────────────────────────────────
+    // ─── 命令链 ─────────────────────────────────────
     case 'chain': {
-      // Read JSON array from args[0] (if provided) or expect it was passed as body
+      // 从 args[0] 读取 JSON 数组（如果提供），否则期望通过 body 传入
       const jsonStr = args[0];
       if (!jsonStr) throw new Error('Usage: echo \'[["goto","url"],["text"]]\' | browse chain');
 
@@ -184,7 +184,7 @@ export async function handleMetaCommand(
       return results.join('\n\n');
     }
 
-    // ─── Diff ──────────────────────────────────────────
+    // ─── 差异比较 ───────────────────────────────────
     case 'diff': {
       const [url1, url2] = args;
       if (!url1 || !url2) throw new Error('Usage: browse diff <url1> <url2>');
@@ -210,7 +210,7 @@ export async function handleMetaCommand(
       return output.join('\n');
     }
 
-    // ─── Snapshot ─────────────────────────────────────
+    // ─── 快照 ─────────────────────────────────────
     case 'snapshot': {
       return await handleSnapshot(args, bm);
     }

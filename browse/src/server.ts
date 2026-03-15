@@ -1,16 +1,16 @@
 /**
- * gstack browse server — persistent Chromium daemon
+ * gstack browse 服务器 — 持久化 Chromium 守护进程
  *
- * Architecture:
- *   Bun.serve HTTP on localhost → routes commands to Playwright
- *   Console/network/dialog buffers: CircularBuffer in-memory + async disk flush
- *   Chromium crash → server EXITS with clear error (CLI auto-restarts)
- *   Auto-shutdown after BROWSE_IDLE_TIMEOUT (default 30 min)
+ * 架构：
+ *   Bun.serve HTTP 运行在 localhost → 将命令路由到 Playwright
+ *   控制台/网络/对话框缓冲区：内存中的 CircularBuffer + 异步磁盘刷新
+ *   Chromium 崩溃 → 服务器退出并显示明确错误（CLI 自动重启）
+ *   BROWSE_IDLE_TIMEOUT 后自动关闭（默认 30 分钟）
  *
- * State:
- *   State file: <project-root>/.gstack/browse.json (set via BROWSE_STATE_FILE env)
- *   Log files:  <project-root>/.gstack/browse-{console,network,dialog}.log
- *   Port:       random 10000-60000 (or BROWSE_PORT env for debug override)
+ * 状态：
+ *   状态文件：<项目根目录>/.gstack/browse.json（通过 BROWSE_STATE_FILE 环境变量设置）
+ *   日志文件：<项目根目录>/.gstack/browse-{console,network,dialog}.log
+ *   端口：随机 10000-60000（或通过 BROWSE_PORT 环境变量调试覆盖）
  */
 
 import { BrowserManager } from './browser-manager';
@@ -25,23 +25,23 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 
-// ─── Config ─────────────────────────────────────────────────────
+// ─── 配置 ─────────────────────────────────────────────────────
 const config = resolveConfig();
 ensureStateDir(config);
 
-// ─── Auth ───────────────────────────────────────────────────────
+// ─── 认证 ───────────────────────────────────────────────────────
 const AUTH_TOKEN = crypto.randomUUID();
 const BROWSE_PORT = parseInt(process.env.BROWSE_PORT || '0', 10);
-const IDLE_TIMEOUT_MS = parseInt(process.env.BROWSE_IDLE_TIMEOUT || '1800000', 10); // 30 min
+const IDLE_TIMEOUT_MS = parseInt(process.env.BROWSE_IDLE_TIMEOUT || '1800000', 10); // 30 分钟
 
 function validateAuth(req: Request): boolean {
   const header = req.headers.get('authorization');
   return header === `Bearer ${AUTH_TOKEN}`;
 }
 
-// ─── Help text (auto-generated from COMMAND_DESCRIPTIONS) ────────
+// ─── 帮助文本（从 COMMAND_DESCRIPTIONS 自动生成） ────────
 function generateHelpText(): string {
-  // Group commands by category
+  // 按类别分组命令
   const groups = new Map<string, string[]>();
   for (const [cmd, meta] of Object.entries(COMMAND_DESCRIPTIONS)) {
     const display = meta.usage || cmd;
@@ -62,7 +62,7 @@ function generateHelpText(): string {
     lines.push(`  ${(cat + ':').padEnd(15)}${cmds.join(', ')}`);
   }
 
-  // Snapshot flags from source of truth
+  // 来自真实来源的快照标志
   lines.push('');
   lines.push('Snapshot flags:');
   const flagPairs: string[] = [];
@@ -70,7 +70,7 @@ function generateHelpText(): string {
     const label = flag.valueHint ? `${flag.short} ${flag.valueHint}` : flag.short;
     flagPairs.push(`${label}  ${flag.long}`);
   }
-  // Print two flags per line for compact display
+  // 每行打印两个标志以紧凑显示
   for (let i = 0; i < flagPairs.length; i += 2) {
     const left = flagPairs[i].padEnd(28);
     const right = flagPairs[i + 1] || '';
@@ -80,7 +80,7 @@ function generateHelpText(): string {
   return lines.join('\n');
 }
 
-// ─── Buffer (from buffers.ts) ────────────────────────────────────
+// ─── 缓冲区（来自 buffers.ts） ────────────────────────────────────
 import { consoleBuffer, networkBuffer, dialogBuffer, addConsoleEntry, addNetworkEntry, addDialogEntry, type LogEntry, type NetworkEntry, type DialogEntry } from './buffers';
 export { consoleBuffer, networkBuffer, dialogBuffer, addConsoleEntry, addNetworkEntry, addDialogEntry, type LogEntry, type NetworkEntry, type DialogEntry };
 
@@ -93,11 +93,11 @@ let lastDialogFlushed = 0;
 let flushInProgress = false;
 
 async function flushBuffers() {
-  if (flushInProgress) return; // Guard against concurrent flush
+  if (flushInProgress) return; // 防止并发刷新
   flushInProgress = true;
 
   try {
-    // Console buffer
+    // 控制台缓冲区
     const newConsoleCount = consoleBuffer.totalAdded - lastConsoleFlushed;
     if (newConsoleCount > 0) {
       const entries = consoleBuffer.last(Math.min(newConsoleCount, consoleBuffer.length));
@@ -108,7 +108,7 @@ async function flushBuffers() {
       lastConsoleFlushed = consoleBuffer.totalAdded;
     }
 
-    // Network buffer
+    // 网络缓冲区
     const newNetworkCount = networkBuffer.totalAdded - lastNetworkFlushed;
     if (newNetworkCount > 0) {
       const entries = networkBuffer.last(Math.min(newNetworkCount, networkBuffer.length));
@@ -119,7 +119,7 @@ async function flushBuffers() {
       lastNetworkFlushed = networkBuffer.totalAdded;
     }
 
-    // Dialog buffer
+    // 对话框缓冲区
     const newDialogCount = dialogBuffer.totalAdded - lastDialogFlushed;
     if (newDialogCount > 0) {
       const entries = dialogBuffer.last(Math.min(newDialogCount, dialogBuffer.length));
@@ -130,16 +130,16 @@ async function flushBuffers() {
       lastDialogFlushed = dialogBuffer.totalAdded;
     }
   } catch {
-    // Flush failures are non-fatal — buffers are in memory
+    // 刷新失败不致命 — 缓冲区在内存中
   } finally {
     flushInProgress = false;
   }
 }
 
-// Flush every 1 second
+// 每 1 秒刷新一次
 const flushInterval = setInterval(flushBuffers, 1000);
 
-// ─── Idle Timer ────────────────────────────────────────────────
+// ─── 空闲计时器 ────────────────────────────────────────────────
 let lastActivity = Date.now();
 
 function resetIdleTimer() {
@@ -153,17 +153,17 @@ const idleCheckInterval = setInterval(() => {
   }
 }, 60_000);
 
-// ─── Command Sets (from commands.ts — single source of truth) ───
+// ─── 命令集（来自 commands.ts — 单一真实来源） ───
 import { READ_COMMANDS, WRITE_COMMANDS, META_COMMANDS } from './commands';
 export { READ_COMMANDS, WRITE_COMMANDS, META_COMMANDS };
 
-// ─── Server ────────────────────────────────────────────────────
+// ─── 服务器 ────────────────────────────────────────────────────
 const browserManager = new BrowserManager();
 let isShuttingDown = false;
 
-// Find port: explicit BROWSE_PORT, or random in 10000-60000
+// 查找端口：显式 BROWSE_PORT，或 10000-60000 中的随机端口
 async function findPort(): Promise<number> {
-  // Explicit port override (for debugging)
+  // 显式端口覆盖（用于调试）
   if (BROWSE_PORT) {
     try {
       const testServer = Bun.serve({ port: BROWSE_PORT, fetch: () => new Response('ok') });
@@ -174,7 +174,7 @@ async function findPort(): Promise<number> {
     }
   }
 
-  // Random port with retry
+  // 带重试的随机端口
   const MIN_PORT = 10000;
   const MAX_PORT = 60000;
   const MAX_RETRIES = 5;
@@ -192,11 +192,11 @@ async function findPort(): Promise<number> {
 }
 
 /**
- * Translate Playwright errors into actionable messages for AI agents.
+ * 将 Playwright 错误转换为可操作的消息供 AI 智能体使用。
  */
 function wrapError(err: any): string {
   const msg = err.message || String(err);
-  // Timeout errors
+  // 超时错误
   if (err.name === 'TimeoutError' || msg.includes('Timeout') || msg.includes('timeout')) {
     if (msg.includes('locator.click') || msg.includes('locator.fill') || msg.includes('locator.hover')) {
       return `Element not found or not interactable within timeout. Check your selector or run 'snapshot' for fresh refs.`;
@@ -206,11 +206,11 @@ function wrapError(err: any): string {
     }
     return `Operation timed out: ${msg.split('\n')[0]}`;
   }
-  // Multiple elements matched
+  // 匹配到多个元素
   if (msg.includes('resolved to') && msg.includes('elements')) {
     return `Selector matched multiple elements. Be more specific or use @refs from 'snapshot'.`;
   }
-  // Pass through other errors
+  // 透传其他错误
   return msg;
 }
 
@@ -268,30 +268,30 @@ async function shutdown() {
   console.log('[browse] Shutting down...');
   clearInterval(flushInterval);
   clearInterval(idleCheckInterval);
-  await flushBuffers(); // Final flush (async now)
+  await flushBuffers(); // 最终刷新（现在是异步的）
 
   await browserManager.close();
 
-  // Clean up state file
+  // 清理状态文件
   try { fs.unlinkSync(config.stateFile); } catch {}
 
   process.exit(0);
 }
 
-// Handle signals
+// 处理信号
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
-// ─── Start ─────────────────────────────────────────────────────
+// ─── 启动 ─────────────────────────────────────────────────────
 async function start() {
-  // Clear old log files
+  // 清除旧的日志文件
   try { fs.unlinkSync(CONSOLE_LOG_PATH); } catch {}
   try { fs.unlinkSync(NETWORK_LOG_PATH); } catch {}
   try { fs.unlinkSync(DIALOG_LOG_PATH); } catch {}
 
   const port = await findPort();
 
-  // Launch browser
+  // 启动浏览器
   await browserManager.launch();
 
   const startTime = Date.now();
@@ -303,12 +303,12 @@ async function start() {
 
       const url = new URL(req.url);
 
-      // Cookie picker routes — no auth required (localhost-only)
+      // Cookie 选择器路由 — 无需认证（仅 localhost）
       if (url.pathname.startsWith('/cookie-picker')) {
         return handleCookiePickerRoute(url, req, browserManager);
       }
 
-      // Health check — no auth required (now async)
+      // 健康检查 — 无需认证（现在是异步的）
       if (url.pathname === '/health') {
         const healthy = await browserManager.isHealthy();
         return new Response(JSON.stringify({
@@ -322,7 +322,7 @@ async function start() {
         });
       }
 
-      // All other endpoints require auth
+      // 所有其他端点都需要认证
       if (!validateAuth(req)) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
           status: 401,
@@ -339,7 +339,7 @@ async function start() {
     },
   });
 
-  // Write state file (atomic: write .tmp then rename)
+  // 写入状态文件（原子操作：先写 .tmp 再重命名）
   const state = {
     pid: process.pid,
     port,

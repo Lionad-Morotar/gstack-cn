@@ -1,22 +1,22 @@
-# Greptile Comment Triage
+# Greptile 评论分类
 
-Shared reference for fetching, filtering, and classifying Greptile review comments on GitHub PRs. Both `/review` (Step 2.5) and `/ship` (Step 3.75) reference this document.
+在 GitHub PR 上获取、过滤和分类 Greptile 审查评论的共享参考。`/review`（步骤 2.5）和 `/ship`（步骤 3.75）都引用了此文档。
 
 ---
 
-## Fetch
+## 获取
 
-Run these commands to detect the PR and fetch comments. Both API calls run in parallel.
+运行这些命令来检测 PR 并获取评论。两个 API 调用并行运行。
 
 ```bash
 REPO=$(gh repo view --json nameWithOwner --jq '.nameWithOwner' 2>/dev/null)
 PR_NUMBER=$(gh pr view --json number --jq '.number' 2>/dev/null)
 ```
 
-**If either fails or is empty:** Skip Greptile triage silently. This integration is additive — the workflow works without it.
+**如果任一失败或为空：** 静默跳过 Greptile 分类。此集成是附加的——没有它工作流也能工作。
 
 ```bash
-# Fetch line-level review comments AND top-level PR comments in parallel
+# 并行获取行级审查评论和顶级 PR 评论
 gh api repos/$REPO/pulls/$PR_NUMBER/comments \
   --jq '.[] | select(.user.login == "greptile-apps[bot]") | select(.position != null) | {id: .id, path: .path, line: .line, body: .body, html_url: .html_url, source: "line-level"}' > /tmp/greptile_line.json &
 gh api repos/$REPO/issues/$PR_NUMBER/comments \
@@ -24,82 +24,82 @@ gh api repos/$REPO/issues/$PR_NUMBER/comments \
 wait
 ```
 
-**If API errors or zero Greptile comments across both endpoints:** Skip silently.
+**如果 API 错误或两个端点的 Greptile 评论为零：** 静默跳过。
 
-The `position != null` filter on line-level comments automatically skips outdated comments from force-pushed code.
+行级评论上的 `position != null` 过滤器会自动跳过来自强制推送代码的过时评论。
 
 ---
 
-## Suppressions Check
+## 抑制检查
 
-Read `~/.gstack/greptile-history.md` if it exists. Each line records a previous triage outcome:
+如果存在，读取 `~/.gstack/greptile-history.md`。每行记录之前的分类结果：
 
 ```
 <date> | <repo> | <type:fp|fix|already-fixed> | <file-pattern> | <category>
 ```
 
-**Categories** (fixed set): `race-condition`, `null-check`, `error-handling`, `style`, `type-safety`, `security`, `performance`, `correctness`, `other`
+**类别**（固定集合）：`race-condition`、`null-check`、`error-handling`、`style`、`type-safety`、`security`、`performance`、`correctness`、`other`
 
-Match each fetched comment against entries where:
-- `type == fp` (only suppress known false positives, not previously fixed real issues)
-- `repo` matches the current repo
-- `file-pattern` matches the comment's file path
-- `category` matches the issue type in the comment
+将每个获取的评论与条目匹配，其中：
+- `type == fp`（仅抑制已知的误报，而不是以前修复的真实问题）
+- `repo` 匹配当前仓库
+- `file-pattern` 匹配评论的文件路径
+- `category` 匹配评论中的问题类型
 
-Skip matched comments as **SUPPRESSED**.
+跳过匹配的评论为**已抑制**。
 
-If the history file doesn't exist or has unparseable lines, skip those lines and continue — never fail on a malformed history file.
-
----
-
-## Classify
-
-For each non-suppressed comment:
-
-1. **Line-level comments:** Read the file at the indicated `path:line` and surrounding context (±10 lines)
-2. **Top-level comments:** Read the full comment body
-3. Cross-reference the comment against the full diff (`git diff origin/main`) and the review checklist
-4. Classify:
-   - **VALID & ACTIONABLE** — a real bug, race condition, security issue, or correctness problem that exists in the current code
-   - **VALID BUT ALREADY FIXED** — a real issue that was addressed in a subsequent commit on the branch. Identify the fixing commit SHA.
-   - **FALSE POSITIVE** — the comment misunderstands the code, flags something handled elsewhere, or is stylistic noise
-   - **SUPPRESSED** — already filtered in the suppressions check above
+如果历史文件不存在或有无法解析的行，跳过这些行并继续——永远不要因为格式错误的历史文件而失败。
 
 ---
 
-## Reply APIs
+## 分类
 
-When replying to Greptile comments, use the correct endpoint based on comment source:
+对于每个未抑制的评论：
 
-**Line-level comments** (from `pulls/$PR/comments`):
+1. **行级评论：** 读取指示的 `path:line` 处的文件和周围上下文（±10 行）
+2. **顶级评论：** 阅读完整的评论文本
+3. 将评论与完整差异（`git diff origin/main`）和审查清单进行交叉引用
+4. 分类：
+   - **有效且可操作**——当前代码中存在的真实错误、竞争条件、安全问题或正确性问题
+   - **有效但已修复**——在分支上的后续提交中已解决的真实问题。识别修复提交 SHA。
+   - **误报**——评论误解了代码、标记了其他地方处理的内容，或者是风格噪音
+   - **已抑制**——已在上面的抑制检查中过滤
+
+---
+
+## 回复 API
+
+回复 Greptile 评论时，根据评论来源使用正确的端点：
+
+**行级评论**（来自 `pulls/$PR/comments`）：
 ```bash
 gh api repos/$REPO/pulls/$PR_NUMBER/comments/$COMMENT_ID/replies \
   -f body="<reply text>"
 ```
 
-**Top-level comments** (from `issues/$PR/comments`):
+**顶级评论**（来自 `issues/$PR/comments`）：
 ```bash
 gh api repos/$REPO/issues/$PR_NUMBER/comments \
   -f body="<reply text>"
 ```
 
-**If a reply POST fails** (e.g., PR was closed, no write permission): warn and continue. Do not stop the workflow for a failed reply.
+**如果回复 POST 失败**（例如，PR 已关闭，没有写入权限）：警告并继续。不要因为回复失败而停止工作流。
 
 ---
 
-## History File Writes
+## 历史文件写入
 
-Before writing, ensure the directory exists:
+在写入之前，确保目录存在：
 ```bash
 mkdir -p ~/.gstack
 ```
 
-Append one line per triage outcome to `~/.gstack/greptile-history.md`:
+将每个分类结果的一行追加到 `~/.gstack/greptile-history.md`：
 ```
 <YYYY-MM-DD> | <owner/repo> | <type> | <file-pattern> | <category>
 ```
 
-Example entries:
+示例条目：
 ```
 2026-03-13 | garrytan/myapp | fp | app/services/auth_service.rb | race-condition
 2026-03-13 | garrytan/myapp | fix | app/models/user.rb | null-check
@@ -108,15 +108,15 @@ Example entries:
 
 ---
 
-## Output Format
+## 输出格式
 
-Include a Greptile summary in the output header:
+在输出标题中包含 Greptile 摘要：
 ```
-+ N Greptile comments (X valid, Y fixed, Z FP)
++ N 个 Greptile 评论（X 个有效，Y 个已修复，Z 个误报）
 ```
 
-For each classified comment, show:
-- Classification tag: `[VALID]`, `[FIXED]`, `[FALSE POSITIVE]`, `[SUPPRESSED]`
-- File:line reference (for line-level) or `[top-level]` (for top-level)
-- One-line body summary
-- Permalink URL (the `html_url` field)
+对于每个分类的评论，显示：
+- 分类标签：`[有效]`、`[已修复]`、`[误报]`、`[已抑制]`
+- File:line 引用（对于行级）或 `[top-level]`（对于顶级）
+- 单行文本摘要
+- 永久链接 URL（`html_url` 字段）

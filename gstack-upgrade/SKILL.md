@@ -2,8 +2,8 @@
 name: gstack-upgrade
 version: 1.0.0
 description: |
-  Upgrade gstack to the latest version. Detects global vs vendored install,
-  runs the upgrade, and shows what's new.
+  升级 gstack 到最新版本。检测全局安装 vs  vendored 安装，
+  执行升级，并展示新增内容。
 allowed-tools:
   - Bash
   - Read
@@ -12,21 +12,21 @@ allowed-tools:
 
 # /gstack-upgrade
 
-Upgrade gstack to the latest version and show what's new.
+将 gstack 升级到最新版本并展示新增内容。
 
-## Inline upgrade flow
+## 内联升级流程
 
-This section is referenced by all skill preambles when they detect `UPGRADE_AVAILABLE`.
+当所有 skill 前置程序检测到 `UPGRADE_AVAILABLE` 时，会引用此部分。
 
-### Step 1: Ask the user
+### 步骤 1：询问用户
 
-Use AskUserQuestion:
-- Question: "gstack **v{new}** is available (you're on v{old}). Upgrade now? Takes ~10 seconds."
-- Options: ["Yes, upgrade now", "Later (ask again tomorrow)"]
+使用 AskUserQuestion：
+- 问题："gstack **v{new}** 可用（当前版本为 v{old}）。立即升级吗？大约需要 10 秒。"
+- 选项：["是，立即升级", "稍后（明天再问）"]
 
-**If "Later":** Run `touch ~/.gstack/last-update-check` to reset the 24h timer and continue with the current skill. Do not mention the upgrade again.
+**如果选择"稍后"**：运行 `touch ~/.gstack/last-update-check` 重置 24 小时计时器，并继续当前 skill。不要再提及升级。
 
-### Step 2: Detect install type
+### 步骤 2：检测安装类型
 
 ```bash
 if [ -d "$HOME/.claude/skills/gstack/.git" ]; then
@@ -48,15 +48,15 @@ fi
 echo "Install type: $INSTALL_TYPE at $INSTALL_DIR"
 ```
 
-### Step 3: Save old version
+### 步骤 3：保存旧版本
 
 ```bash
 OLD_VERSION=$(cat "$INSTALL_DIR/VERSION" 2>/dev/null || echo "unknown")
 ```
 
-### Step 4: Upgrade
+### 步骤 4：升级
 
-**For git installs** (global-git, local-git):
+**对于 git 安装**（global-git、local-git）：
 ```bash
 cd "$INSTALL_DIR"
 STASH_OUTPUT=$(git stash 2>&1)
@@ -64,9 +64,9 @@ git fetch origin
 git reset --hard origin/main
 ./setup
 ```
-If `$STASH_OUTPUT` contains "Saved working directory", warn the user: "Note: local changes were stashed. Run `git stash pop` in the skill directory to restore them."
+如果 `$STASH_OUTPUT` 包含 "Saved working directory"，提醒用户："注意：本地更改已被暂存。在 skill 目录中运行 `git stash pop` 来恢复它们。"
 
-**For vendored installs** (vendored, vendored-global):
+**对于 vendored 安装**（vendored、vendored-global）：
 ```bash
 PARENT=$(dirname "$INSTALL_DIR")
 TMP_DIR=$(mktemp -d)
@@ -77,7 +77,7 @@ cd "$INSTALL_DIR" && ./setup
 rm -rf "$INSTALL_DIR.bak" "$TMP_DIR"
 ```
 
-### Step 5: Write marker + clear cache
+### 步骤 5：写入标记 + 清除缓存
 
 ```bash
 mkdir -p ~/.gstack
@@ -85,28 +85,28 @@ echo "$OLD_VERSION" > ~/.gstack/just-upgraded-from
 rm -f ~/.gstack/last-update-check
 ```
 
-### Step 6: Show What's New
+### 步骤 6：展示新增内容
 
-Read `$INSTALL_DIR/CHANGELOG.md`. Find all version entries between the old version and the new version. Summarize as 5-7 bullets grouped by theme. Don't overwhelm — focus on user-facing changes. Skip internal refactors unless they're significant.
+读取 `$INSTALL_DIR/CHANGELOG.md`。查找旧版本与新版本之间的所有版本条目。按主题分组总结为 5-7 个要点。不要过于繁杂——专注于面向用户的更改。跳过内部重构，除非它们很重要。
 
-Format:
+格式：
 ```
-gstack v{new} — upgraded from v{old}!
+gstack v{new} — 已从 v{old} 升级！
 
-What's new:
-- [bullet 1]
-- [bullet 2]
+新增内容：
+- [要点 1]
+- [要点 2]
 - ...
 
-Happy shipping!
+愉快开发！
 ```
 
-### Step 7: Continue
+### 步骤 7：继续
 
-After showing What's New, continue with whatever skill the user originally invoked. The upgrade is done — no further action needed.
+展示完新增内容后，继续用户最初调用的任何 skill。升级已完成——无需进一步操作。
 
 ---
 
-## Standalone usage
+## 独立使用
 
-When invoked directly as `/gstack-upgrade` (not from a preamble), follow Steps 2-6 above. If already on the latest version, tell the user: "You're already on the latest version (v{version})."
+当直接作为 `/gstack-upgrade` 调用（而不是从前置程序调用）时，请遵循上述步骤 2-6。如果已经是最新版本，告诉用户："你已经在最新版本上了（v{version}）。"

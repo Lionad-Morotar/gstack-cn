@@ -1,5 +1,5 @@
 /**
- * Read commands — extract data from pages without side effects
+ * 读取命令 — 从页面提取数据，无副作用
  *
  * text, html, links, forms, accessibility, js, eval, css, attrs,
  * console, network, cookies, storage, perf
@@ -11,7 +11,7 @@ import type { Page } from 'playwright';
 import * as fs from 'fs';
 import * as path from 'path';
 
-// Security: Path validation to prevent path traversal attacks
+// 安全性：路径验证以防止路径遍历攻击
 const SAFE_DIRECTORIES = ['/tmp', process.cwd()];
 
 function validateReadPath(filePath: string): void {
@@ -29,8 +29,8 @@ function validateReadPath(filePath: string): void {
 }
 
 /**
- * Extract clean text from a page (strips script/style/noscript/svg).
- * Exported for DRY reuse in meta-commands (diff).
+ * 从页面提取干净的文本（去除 script/style/noscript/svg）。
+ * 导出供元命令（diff）复用，保持 DRY。
  */
 export async function getCleanText(page: Page): Promise<string> {
   return await page.evaluate(() => {
@@ -243,7 +243,7 @@ export async function handleReadCommand(
           return String(isFocused);
         }
         default:
-          throw new Error(`Unknown property: ${property}. Use: visible, hidden, enabled, disabled, checked, editable, focused`);
+          throw new Error(`Unknown property: ${property}. Use: visible, hidden, enabled, disabled, checked, editable, focused');
       }
     }
 

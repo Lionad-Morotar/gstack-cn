@@ -1,18 +1,17 @@
 /**
- * Shared buffers and types — extracted to break circular dependency
- * between server.ts and browser-manager.ts
+ * 共享缓冲区和类型 — 提取出来以打破 server.ts 与 browser-manager.ts 之间的循环依赖
  *
- * CircularBuffer<T>: O(1) insert ring buffer with fixed capacity.
+ * CircularBuffer<T>: 固定容量、O(1) 插入的环形缓冲区。
  *
  *   ┌───┬───┬───┬───┬───┬───┐
  *   │ 3 │ 4 │ 5 │   │ 1 │ 2 │  capacity=6, head=4, size=5
  *   └───┴───┴───┴───┴─▲─┴───┘
  *                      │
- *                    head (oldest entry)
+ *                    head (最旧条目)
  *
- *   push() writes at (head+size) % capacity, O(1)
- *   toArray() returns entries in insertion order, O(n)
- *   totalAdded keeps incrementing past capacity (flush cursor)
+ *   push() 写入位置为 (head+size) % capacity，O(1)
+ *   toArray() 按插入顺序返回条目，O(n)
+ *   totalAdded 会持续递增超过容量（刷新游标）
  */
 
 // ─── CircularBuffer ─────────────────────────────────────────
@@ -35,13 +34,13 @@ export class CircularBuffer<T> {
     if (this._size < this.capacity) {
       this._size++;
     } else {
-      // Buffer full — advance head (overwrites oldest)
+      // 缓冲区已满 — 前移 head（覆盖最旧条目）
       this.head = (this.head + 1) % this.capacity;
     }
     this._totalAdded++;
   }
 
-  /** Return entries in insertion order (oldest first) */
+  /** 按插入顺序返回条目（最旧在前） */
   toArray(): T[] {
     const result: T[] = [];
     for (let i = 0; i < this._size; i++) {
@@ -50,7 +49,7 @@ export class CircularBuffer<T> {
     return result;
   }
 
-  /** Return the last N entries (most recent first → reversed to oldest first) */
+  /** 返回最后 N 个条目（最新在前 → 反转为最旧在前） */
   last(n: number): T[] {
     const count = Math.min(n, this._size);
     const result: T[] = [];
@@ -72,23 +71,23 @@ export class CircularBuffer<T> {
   clear(): void {
     this.head = 0;
     this._size = 0;
-    // Don't reset totalAdded — flush cursor depends on it
+    // 不重置 totalAdded — 刷新游标依赖它
   }
 
-  /** Get entry by index (0 = oldest) — used by network response matching */
+  /** 通过索引获取条目（0 = 最旧）— 用于网络响应匹配 */
   get(index: number): T | undefined {
     if (index < 0 || index >= this._size) return undefined;
     return this.buffer[(this.head + index) % this.capacity];
   }
 
-  /** Set entry by index (0 = oldest) — used by network response matching */
+  /** 通过索引设置条目（0 = 最旧）— 用于网络响应匹配 */
   set(index: number, entry: T): void {
     if (index < 0 || index >= this._size) return;
     this.buffer[(this.head + index) % this.capacity] = entry;
   }
 }
 
-// ─── Entry Types ────────────────────────────────────────────
+// ─── 条目类型 ───────────────────────────────────────────────
 
 export interface LogEntry {
   timestamp: number;
@@ -111,10 +110,10 @@ export interface DialogEntry {
   message: string;
   defaultValue?: string;
   action: string;      // 'accepted' | 'dismissed'
-  response?: string;   // text provided for prompt
+  response?: string;   // 为 prompt 提供的文本
 }
 
-// ─── Buffer Instances ───────────────────────────────────────
+// ─── 缓冲区实例 ─────────────────────────────────────────────
 
 const HIGH_WATER_MARK = 50_000;
 
@@ -122,7 +121,7 @@ export const consoleBuffer = new CircularBuffer<LogEntry>(HIGH_WATER_MARK);
 export const networkBuffer = new CircularBuffer<NetworkEntry>(HIGH_WATER_MARK);
 export const dialogBuffer = new CircularBuffer<DialogEntry>(HIGH_WATER_MARK);
 
-// ─── Convenience add functions ──────────────────────────────
+// ─── 便捷添加函数 ──────────────────────────────────────────
 
 export function addConsoleEntry(entry: LogEntry) {
   consoleBuffer.push(entry);

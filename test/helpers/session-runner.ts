@@ -1,8 +1,8 @@
 /**
- * Agent SDK wrapper for skill E2E testing.
+ * 用于 skill E2E 测试的智能体 SDK 包装器。
  *
- * Spawns a Claude Code session, runs a prompt, collects messages,
- * scans tool_result messages for browse errors.
+ * 生成 Claude Code 会话，运行提示，收集消息，
+ * 扫描 tool_result 消息以查找 browse 错误。
  */
 
 import { query } from '@anthropic-ai/claude-agent-sdk';

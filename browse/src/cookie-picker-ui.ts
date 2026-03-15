@@ -1,21 +1,21 @@
 /**
- * Cookie picker UI — self-contained HTML page
+ * Cookie 选择器 UI — 自包含 HTML 页面
  *
- * Dark theme, two-panel layout, vanilla HTML/CSS/JS.
- * Left: source browser domains with search + import buttons.
- * Right: imported domains with trash buttons.
- * No cookie values exposed anywhere.
+ * 深色主题，双面板布局，原生 HTML/CSS/JS。
+ * 左侧：源浏览器域名，带搜索 + 导入按钮。
+ * 右侧：已导入域名，带删除按钮。
+ * 任何地方都不会暴露 cookie 值。
  */
 
 export function getCookiePickerHTML(serverPort: number): string {
   const baseUrl = `http://127.0.0.1:${serverPort}`;
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cookie Import — gstack browse</title>
+<title>Cookie 导入 — gstack browse</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -26,7 +26,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     overflow: hidden;
   }
 
-  /* ─── Header ──────────────────────────── */
+  /* ─── 头部 ──────────────────────────── */
   .header {
     display: flex;
     align-items: center;
@@ -46,7 +46,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     font-family: 'SF Mono', 'Fira Code', monospace;
   }
 
-  /* ─── Layout ──────────────────────────── */
+  /* ─── 布局 ──────────────────────────── */
   .container {
     display: flex;
     height: calc(100vh - 53px);
@@ -69,7 +69,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     color: #888;
   }
 
-  /* ─── Browser Pills ───────────────────── */
+  /* ─── 浏览器标签 ───────────────────── */
   .browser-pills {
     display: flex;
     gap: 8px;
@@ -101,7 +101,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     background: #4ade80;
   }
 
-  /* ─── Search ──────────────────────────── */
+  /* ─── 搜索 ──────────────────────────── */
   .search-wrap {
     padding: 0 20px 12px;
   }
@@ -119,7 +119,7 @@ export function getCookiePickerHTML(serverPort: number): string {
   .search-input::placeholder { color: #555; }
   .search-input:focus { border-color: #555; }
 
-  /* ─── Domain List ─────────────────────── */
+  /* ─── 域名列表 ─────────────────────── */
   .domain-list {
     flex: 1;
     overflow-y: auto;
@@ -183,7 +183,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     font-size: 14px;
   }
 
-  /* ─── Footer ──────────────────────────── */
+  /* ─── 底部 ──────────────────────────── */
   .panel-footer {
     padding: 12px 20px;
     border-top: 1px solid #222;
@@ -191,7 +191,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     color: #666;
   }
 
-  /* ─── Imported Panel ──────────────────── */
+  /* ─── 已导入面板 ──────────────────── */
   .imported-empty {
     flex: 1;
     display: flex;
@@ -203,7 +203,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     text-align: center;
   }
 
-  /* ─── Banner ──────────────────────────── */
+  /* ─── 横幅 ──────────────────────────── */
   .banner {
     padding: 10px 20px;
     font-size: 13px;
@@ -232,7 +232,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     font-size: 12px;
   }
 
-  /* ─── Spinner ─────────────────────────── */
+  /* ─── 加载动画 ─────────────────────────── */
   .spinner {
     display: inline-block;
     width: 14px; height: 14px;
@@ -257,31 +257,31 @@ export function getCookiePickerHTML(serverPort: number): string {
 <body>
 
 <div class="header">
-  <h1>Cookie Import</h1>
+  <h1>Cookie 导入</h1>
   <span class="port">localhost:${serverPort}</span>
 </div>
 
 <div id="banner" class="banner"></div>
 
 <div class="container">
-  <!-- Left Panel: Source Browser -->
+  <!-- 左侧面板：源浏览器 -->
   <div class="panel panel-left">
-    <div class="panel-header">Source Browser</div>
+    <div class="panel-header">源浏览器</div>
     <div id="browser-pills" class="browser-pills"></div>
     <div class="search-wrap">
-      <input type="text" class="search-input" id="search" placeholder="Search domains..." />
+      <input type="text" class="search-input" id="search" placeholder="搜索域名..." />
     </div>
     <div class="domain-list" id="source-domains">
-      <div class="loading-row"><span class="spinner"></span> Detecting browsers...</div>
+      <div class="loading-row"><span class="spinner"></span> 正在检测浏览器...</div>
     </div>
     <div class="panel-footer" id="source-footer"></div>
   </div>
 
-  <!-- Right Panel: Imported -->
+  <!-- 右侧面板：已导入 -->
   <div class="panel panel-right">
-    <div class="panel-header">Imported to Session</div>
+    <div class="panel-header">已导入到会话</div>
     <div class="domain-list" id="imported-domains">
-      <div class="imported-empty">No cookies imported yet</div>
+      <div class="imported-empty">尚未导入 cookie</div>
     </div>
     <div class="panel-footer" id="imported-footer"></div>
   </div>
@@ -292,8 +292,8 @@ export function getCookiePickerHTML(serverPort: number): string {
   const BASE = '${baseUrl}';
   let activeBrowser = null;
   let allDomains = [];
-  let importedSet = {};  // domain → count
-  let inflight = {};     // domain → true (prevents double-click)
+  let importedSet = {};  // 域名 → 数量
+  let inflight = {};     // 域名 → true（防止双击）
 
   const $pills = document.getElementById('browser-pills');
   const $search = document.getElementById('search');
@@ -303,13 +303,13 @@ export function getCookiePickerHTML(serverPort: number): string {
   const $importedFooter = document.getElementById('imported-footer');
   const $banner = document.getElementById('banner');
 
-  // ─── Banner ────────────────────────────
+  // ─── 横幅 ────────────────────────────
   function showBanner(msg, type, retryFn) {
     $banner.className = 'banner ' + type;
     $banner.style.display = 'flex';
     let html = '<span class="banner-text">' + escHtml(msg) + '</span>';
     if (retryFn) {
-      html += '<button class="banner-retry" id="banner-retry">Retry</button>';
+      html += '<button class="banner-retry" id="banner-retry">重试</button>';
     }
     html += '<button class="banner-close" id="banner-close">×</button>';
     $banner.innerHTML = html;
@@ -331,7 +331,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     const res = await fetch(BASE + '/cookie-picker' + path, opts);
     const data = await res.json();
     if (!res.ok) {
-      const err = new Error(data.error || 'Request failed');
+      const err = new Error(data.error || '请求失败');
       err.code = data.code;
       err.action = data.action;
       throw err;
@@ -339,7 +339,7 @@ export function getCookiePickerHTML(serverPort: number): string {
     return data;
   }
 
-  // ─── Init ───────────────────────────────
+  // ─── 初始化 ───────────────────────────────
   async function init() {
     try {
       const [browserData, importedData] = await Promise.all([
@@ -347,16 +347,16 @@ export function getCookiePickerHTML(serverPort: number): string {
         api('/imported'),
       ]);
 
-      // Populate imported state
+      // 填充已导入状态
       for (const entry of importedData.domains) {
         importedSet[entry.domain] = entry.count;
       }
       renderImported();
 
-      // Render browser pills
+      // 渲染浏览器标签
       const browsers = browserData.browsers;
       if (browsers.length === 0) {
-        $sourceDomains.innerHTML = '<div class="imported-empty">No Chromium browsers detected</div>';
+        $sourceDomains.innerHTML = '<div class="imported-empty">未检测到 Chromium 浏览器</div>';
         return;
       }
 
@@ -369,24 +369,24 @@ export function getCookiePickerHTML(serverPort: number): string {
         $pills.appendChild(pill);
       });
 
-      // Auto-select first browser
+      // 自动选择第一个浏览器
       selectBrowser(browsers[0].name);
     } catch (err) {
       showBanner(err.message, 'error', init);
-      $sourceDomains.innerHTML = '<div class="imported-empty">Failed to load</div>';
+      $sourceDomains.innerHTML = '<div class="imported-empty">加载失败</div>';
     }
   }
 
-  // ─── Select Browser ────────────────────
+  // ─── 选择浏览器 ────────────────────
   async function selectBrowser(name) {
     activeBrowser = name;
 
-    // Update pills
+    // 更新标签
     $pills.querySelectorAll('.pill').forEach(p => {
       p.classList.toggle('active', p.textContent === name);
     });
 
-    $sourceDomains.innerHTML = '<div class="loading-row"><span class="spinner"></span> Loading domains...</div>';
+    $sourceDomains.innerHTML = '<div class="loading-row"><span class="spinner"></span> 正在加载域名...</div>';
     $sourceFooter.textContent = '';
     $search.value = '';
 
@@ -396,11 +396,11 @@ export function getCookiePickerHTML(serverPort: number): string {
       renderSourceDomains();
     } catch (err) {
       showBanner(err.message, 'error', err.action === 'retry' ? () => selectBrowser(name) : null);
-      $sourceDomains.innerHTML = '<div class="imported-empty">Failed to load domains</div>';
+      $sourceDomains.innerHTML = '<div class="imported-empty">加载域名失败</div>';
     }
   }
 
-  // ─── Render Source Domains ─────────────
+  // ─── 渲染源域名 ─────────────
   function renderSourceDomains() {
     const query = $search.value.toLowerCase();
     const filtered = query
@@ -409,7 +409,7 @@ export function getCookiePickerHTML(serverPort: number): string {
 
     if (filtered.length === 0) {
       $sourceDomains.innerHTML = '<div class="imported-empty">' +
-        (query ? 'No matching domains' : 'No cookie domains found') + '</div>';
+        (query ? '没有匹配的域名' : '未找到 cookie 域名') + '</div>';
       $sourceFooter.textContent = '';
       return;
     }
@@ -426,24 +426,24 @@ export function getCookiePickerHTML(serverPort: number): string {
       } else if (isImported) {
         html += '<span class="btn-add imported">&#10003;</span>';
       } else {
-        html += '<button class="btn-add" data-domain="' + escHtml(d.domain) + '" title="Import">+</button>';
+        html += '<button class="btn-add" data-domain="' + escHtml(d.domain) + '" title="导入">+</button>';
       }
       html += '</div>';
     }
     $sourceDomains.innerHTML = html;
 
-    // Total counts
+    // 总计数
     const totalDomains = allDomains.length;
     const totalCookies = allDomains.reduce((s, d) => s + d.count, 0);
-    $sourceFooter.textContent = totalDomains + ' domains · ' + totalCookies.toLocaleString() + ' cookies';
+    $sourceFooter.textContent = totalDomains + ' 个域名 · ' + totalCookies.toLocaleString() + ' 个 cookie';
 
-    // Click handlers
+    // 点击处理程序
     $sourceDomains.querySelectorAll('.btn-add[data-domain]').forEach(btn => {
       btn.addEventListener('click', () => importDomain(btn.dataset.domain));
     });
   }
 
-  // ─── Import Domain ─────────────────────
+  // ─── 导入域名 ─────────────────────
   async function importDomain(domain) {
     if (inflight[domain] || domain in importedSet) return;
     inflight[domain] = true;
@@ -463,7 +463,7 @@ export function getCookiePickerHTML(serverPort: number): string {
       }
       renderImported();
     } catch (err) {
-      showBanner('Import failed for ' + domain + ': ' + err.message, 'error',
+      showBanner('导入 ' + domain + ' 失败：' + err.message, 'error',
         err.action === 'retry' ? () => importDomain(domain) : null);
     } finally {
       delete inflight[domain];
@@ -471,12 +471,12 @@ export function getCookiePickerHTML(serverPort: number): string {
     }
   }
 
-  // ─── Render Imported ───────────────────
+  // ─── 渲染已导入 ───────────────────
   function renderImported() {
     const entries = Object.entries(importedSet).sort((a, b) => b[1] - a[1]);
 
     if (entries.length === 0) {
-      $importedDomains.innerHTML = '<div class="imported-empty">No cookies imported yet</div>';
+      $importedDomains.innerHTML = '<div class="imported-empty">尚未导入 cookie</div>';
       $importedFooter.textContent = '';
       return;
     }
@@ -490,22 +490,22 @@ export function getCookiePickerHTML(serverPort: number): string {
       if (isInflight) {
         html += '<span class="btn-trash" disabled><span class="spinner" style="width:12px;height:12px;border-width:1.5px;border-top-color:#f87171;"></span></span>';
       } else {
-        html += '<button class="btn-trash" data-domain="' + escHtml(domain) + '" title="Remove">&#128465;</button>';
+        html += '<button class="btn-trash" data-domain="' + escHtml(domain) + '" title="移除">&#128465;</button>';
       }
       html += '</div>';
     }
     $importedDomains.innerHTML = html;
 
     const totalCookies = entries.reduce((s, e) => s + e[1], 0);
-    $importedFooter.textContent = entries.length + ' domains · ' + totalCookies.toLocaleString() + ' cookies imported';
+    $importedFooter.textContent = entries.length + ' 个域名 · 已导入 ' + totalCookies.toLocaleString() + ' 个 cookie';
 
-    // Click handlers
+    // 点击处理程序
     $importedDomains.querySelectorAll('.btn-trash[data-domain]').forEach(btn => {
       btn.addEventListener('click', () => removeDomain(btn.dataset.domain));
     });
   }
 
-  // ─── Remove Domain ─────────────────────
+  // ─── 移除域名 ─────────────────────
   async function removeDomain(domain) {
     if (inflight['remove:' + domain]) return;
     inflight['remove:' + domain] = true;
@@ -519,9 +519,9 @@ export function getCookiePickerHTML(serverPort: number): string {
       });
       delete importedSet[domain];
       renderImported();
-      renderSourceDomains(); // update checkmarks
+      renderSourceDomains(); // 更新勾选标记
     } catch (err) {
-      showBanner('Remove failed for ' + domain + ': ' + err.message, 'error',
+      showBanner('移除 ' + domain + ' 失败：' + err.message, 'error',
         err.action === 'retry' ? () => removeDomain(domain) : null);
     } finally {
       delete inflight['remove:' + domain];
@@ -529,10 +529,10 @@ export function getCookiePickerHTML(serverPort: number): string {
     }
   }
 
-  // ─── Search ────────────────────────────
+  // ─── 搜索 ────────────────────────────
   $search.addEventListener('input', renderSourceDomains);
 
-  // ─── Start ─────────────────────────────
+  // ─── 启动 ─────────────────────────────
   init();
 })();
 </script>

@@ -1,6 +1,6 @@
 /**
- * Tiny Bun.serve for test fixtures
- * Serves HTML files from test/fixtures/ on a random available port
+ * 用于测试夹具的小型 Bun.serve
+ * 在随机可用端口上提供 test/fixtures/ 中的 HTML 文件
  */
 
 import * as path from 'path';
@@ -15,7 +15,7 @@ export function startTestServer(port: number = 0): { server: ReturnType<typeof B
     fetch(req) {
       const url = new URL(req.url);
 
-      // Echo endpoint — returns request headers as JSON
+      // 回显端点——将请求头作为 JSON 返回
       if (url.pathname === '/echo') {
         const headers: Record<string, string> = {};
         req.headers.forEach((value, key) => { headers[key] = value; });
@@ -26,7 +26,7 @@ export function startTestServer(port: number = 0): { server: ReturnType<typeof B
 
       let filePath = url.pathname === '/' ? '/basic.html' : url.pathname;
 
-      // Remove leading slash
+      // 移除前导斜杠
       filePath = filePath.replace(/^\//, '');
       const fullPath = path.join(FIXTURES_DIR, filePath);
 
@@ -48,7 +48,7 @@ export function startTestServer(port: number = 0): { server: ReturnType<typeof B
   return { server, url };
 }
 
-// If run directly, start and print URL
+// 如果直接运行，则启动并打印 URL
 if (import.meta.main) {
   const { server, url } = startTestServer(9450);
   console.log(`Test server running at ${url}`);
